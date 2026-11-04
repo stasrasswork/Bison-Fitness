@@ -1,0 +1,292 @@
+// Bison Fitness — схема БД (единый контракт для API, диаграмм и записки)
+
+generator client {
+  provider      = "prisma-client-js"
+  binaryTargets = ["native", "linux-musl-openssl-3.0.x", "linux-musl-arm64-openssl-3.0.x", "debian-openssl-3.0.x", "linux-arm64-openssl-3.0.x"]
+}
+
+datasource db {
+  url      = env("DATABASE_URL")
+  provider = "postgresql"
+}
+
+enum Role {
+  CLIENT
+  TRAINER
+  ADMIN
+  MANAGER
+}
+
+enum MembershipStatus {
+  ACTIVE
+  FROZEN
+  EXPIRED
+  CANCELLED
+}
+
+enum WorkoutStatus {
+  SCHEDULED
+  CANCELLED
+  COMPLETED
+}
+
+enum BookingStatus {
+  BOOKED
+  CANCELLED
+}
+
+enum VisitStatus {
+  ATTENDED
+  MISSED
+}
+
+enum FreezeStatus {
+  ACTIVE
+  COMPLETED
+  CANCELLED
+}
+
+enum PaymentMethod {
+  CARD_DEMO
+  CASH
+  TRANSFER
+}
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  FAILED
+  REFUNDED
+}
+
+enum PaymentPurpose {
+  PURCHASE
+  RENEWAL
+}
+
+model User {
+  id           Int      @id @default(autoincrement())
+  email        String   @unique @db.VarChar(255)
+  passwordHash String   @map("password_hash") @db.VarChar(255)
+  role         Role     @default(CLIENT)
+  fullName     String   @map("full_name") @db.VarChar(150)
+  phone        String?  @db.VarChar(30)
+  isActive     Boolean  @default(true) @map("is_active")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  client  Client?
+  trainer Trainer?
+
+  @@map("users")
+}
+
+model Client {
+  id           Int       @id @default(autoincrement())
+  userId       Int       @unique @map("user_id")
+  birthDate    DateTime? @map("birth_date") @db.Date
+  registeredAt DateTime  @default(now()) @map("registered_at") @db.Timestamptz(6)
+  notes        String?   @db.Text
+
+  user        User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  memberships ClientMembership[]
+  bookings    Booking[]
+  visits      Visit[]
+  payments    Payment[]
+
+  @@map("clients")
+}
+
+model Trainer {
+  id             Int     @id @default(autoincrement())
+  userId         Int     @unique @map("user_id")
+  specialization String  @db.VarChar(150)
+  bio            String? @db.Text
+  isActive       Boolean @default(true) @map("is_active")
+
+  user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  workouts Workout[]
+
+  @@map("trainers")
+}
+
+model Service {
+  id          Int     @id @default(autoincrement())
+  name        String  @unique @db.VarChar(100)
+  description String? @db.Text
+  isActive    Boolean @default(true) @map("is_active")
+
+  workoutTypes       WorkoutType[]
+  membershipServices MembershipService[]
+
+  @@map("services")
+}
+
+model WorkoutType {
+  id          Int     @id @default(autoincrement())
+  serviceId   Int     @map("service_id")
+  name        String  @unique @db.VarChar(100)
+  description String? @db.Text
+  isPersonal  Boolean @default(false) @map("is_personal")
+
+  service  Service   @relation(fields: [serviceId], references: [id], onDelete: Restrict)
+  workouts Workout[]
+
+  @@map("workout_types")
+}
+
+model Membership {
+  id           Int     @id @default(autoincrement())
+  name         String  @unique @db.VarChar(100)
+  description  String? @db.Text
+  price        Decimal @db.Decimal(10, 2)
+  durationDays Int     @map("duration_days")
+  visitsTotal  Int?    @map("visits_total") // NULL = безлимит
+  isActive     Boolean @default(true) @map("is_active")
+
+  services          MembershipService[]
+  clientMemberships ClientMembership[]
+
+  @@map("memberships")
+}
+
+// Связь M:N абонемент — услуга
+model MembershipService {
+  membershipId Int @map("membership_id")
+  serviceId    Int @map("service_id")
+
+  membership Membership @relation(fields: [membershipId], references: [id], onDelete: Cascade)
+  service    Service    @relation(fields: [serviceId], references: [id], onDelete: Restrict)
+
+  @@id([membershipId, serviceId])
+  @@map("membership_services")
+}
+
+model ClientMembership {
+  id           Int              @id @default(autoincrement())
+  clientId     Int              @map("client_id")
+  membershipId Int              @map("membership_id")
+  startDate    DateTime         @map("start_date") @db.Date
+  endDate      DateTime         @map("end_date") @db.Date
+  visitsUsed   Int              @default(0) @map("visits_used")
+  status       MembershipStatus @default(ACTIVE)
+  createdAt    DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  client     Client     @relation(fields: [clientId], references: [id], onDelete: Restrict)
+  membership Membership @relation(fields: [membershipId], references: [id], onDelete: Restrict)
+  freezes    Freeze[]
+  payments   Payment[]
+  bookings   Booking[]
+  visits     Visit[]
+
+  @@index([clientId, status, endDate], map: "idx_client_memberships_client_status_end")
+  @@map("client_memberships")
+}
+
+model Room {
+  id       Int     @id @default(autoincrement())
+  name     String  @unique @db.VarChar(100)
+  capacity Int
+  isActive Boolean @default(true) @map("is_active")
+
+  workouts Workout[]
+
+  @@map("rooms")
+}
+
+model Workout {
+  id        Int           @id @default(autoincrement())
+  typeId    Int           @map("type_id")
+  roomId    Int           @map("room_id")
+  trainerId Int           @map("trainer_id")
+  startTime DateTime      @map("start_time") @db.Timestamptz(6)
+  endTime   DateTime      @map("end_time") @db.Timestamptz(6)
+  capacity  Int
+  status    WorkoutStatus @default(SCHEDULED)
+
+  type     WorkoutType @relation(fields: [typeId], references: [id], onDelete: Restrict)
+  room     Room        @relation(fields: [roomId], references: [id], onDelete: Restrict)
+  trainer  Trainer     @relation(fields: [trainerId], references: [id], onDelete: Restrict)
+  bookings Booking[]
+  visits   Visit[]
+
+  @@index([startTime, roomId], map: "idx_workouts_start_room")
+  @@index([trainerId, startTime], map: "idx_workouts_trainer_start")
+  @@map("workouts")
+}
+
+model Booking {
+  id                 Int           @id @default(autoincrement())
+  clientId           Int           @map("client_id")
+  workoutId          Int           @map("workout_id")
+  clientMembershipId Int           @map("client_membership_id")
+  status             BookingStatus @default(BOOKED)
+  createdAt          DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  cancelledAt        DateTime?     @map("cancelled_at") @db.Timestamptz(6)
+
+  client           Client           @relation(fields: [clientId], references: [id], onDelete: Restrict)
+  workout          Workout          @relation(fields: [workoutId], references: [id], onDelete: Restrict)
+  clientMembership ClientMembership @relation(fields: [clientMembershipId], references: [id], onDelete: Restrict)
+  visit            Visit?
+
+  @@index([workoutId, status], map: "idx_bookings_workout_status")
+  @@map("bookings")
+}
+
+model Visit {
+  id                 Int         @id @default(autoincrement())
+  clientId           Int         @map("client_id")
+  workoutId          Int         @map("workout_id")
+  bookingId          Int?        @unique @map("booking_id")
+  clientMembershipId Int         @map("client_membership_id")
+  visitedAt          DateTime    @default(now()) @map("visited_at") @db.Timestamptz(6)
+  status             VisitStatus @default(ATTENDED)
+
+  client           Client           @relation(fields: [clientId], references: [id], onDelete: Restrict)
+  workout          Workout          @relation(fields: [workoutId], references: [id], onDelete: Restrict)
+  booking          Booking?         @relation(fields: [bookingId], references: [id], onDelete: SetNull)
+  clientMembership ClientMembership @relation(fields: [clientMembershipId], references: [id], onDelete: Restrict)
+
+  @@unique([clientId, workoutId], map: "uq_visits_client_workout")
+  @@index([clientId, visitedAt], map: "idx_visits_client_visited")
+  @@map("visits")
+}
+
+model Payment {
+  id                 Int            @id @default(autoincrement())
+  clientId           Int            @map("client_id")
+  clientMembershipId Int?           @map("client_membership_id")
+  amount             Decimal        @db.Decimal(10, 2)
+  method             PaymentMethod
+  status             PaymentStatus  @default(PENDING)
+  purpose            PaymentPurpose @default(PURCHASE)
+  createdAt          DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  paidAt             DateTime?      @map("paid_at") @db.Timestamptz(6)
+
+  client           Client            @relation(fields: [clientId], references: [id], onDelete: Restrict)
+  clientMembership ClientMembership? @relation(fields: [clientMembershipId], references: [id], onDelete: SetNull)
+
+  @@index([clientId, paidAt], map: "idx_payments_client_paid")
+  @@map("payments")
+}
+
+model Freeze {
+  id                 Int          @id @default(autoincrement())
+  clientMembershipId Int          @map("client_membership_id")
+  startDate          DateTime     @map("start_date") @db.Date
+  endDate            DateTime     @map("end_date") @db.Date
+  days               Int
+  status             FreezeStatus @default(ACTIVE)
+  createdAt          DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  clientMembership ClientMembership @relation(fields: [clientMembershipId], references: [id], onDelete: Cascade)
+
+  @@map("freezes")
+}
+
+model Setting {
+  key         String  @id @db.VarChar(64)
+  value       String  @db.VarChar(255)
+  description String? @db.VarChar(255)
+
+  @@map("settings")
+}
