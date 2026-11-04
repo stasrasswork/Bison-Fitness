@@ -1,8 +1,8 @@
-// Seed Bison Fitness: демонстрационные данные, все даты считаются от текущего дня.
-// Запуск: npm run seed. Повторный запуск без --reset (или SEED_RESET=1) ничего не меняет, если данные уже есть.
-// Данные создаются через обычные INSERT/UPDATE, поэтому все триггеры БД (места, списание посещений,
-// продление при заморозке) отрабатывают так же, как при работе приложения. Отключение триггеров не требуется:
-// занятия создаются SCHEDULED, записи и посещения добавляются, затем прошедшие занятия переводятся в COMPLETED.
+// Seed Bison Fitness: demo data, all dates are calculated relative to the current day.
+// Run: npm run seed. Re-running without --reset (or SEED_RESET=1) changes nothing if data already exists.
+// Data is created via regular INSERT/UPDATE, so all DB triggers (seat limits, visit deduction,
+// extension on freeze) fire the same way as during normal app operation. Disabling triggers is not required:
+// classes are created as SCHEDULED, bookings and visits are added, then past classes are moved to COMPLETED.
 import { PrismaClient } from '@prisma/client';
 import bcrypt from 'bcryptjs';
 
@@ -11,7 +11,7 @@ const DAY = 86_400_000;
 const HOUR = 3_600_000;
 const TZ_SHIFT = 3 * HOUR; // Europe/Minsk = UTC+3
 const now = Date.now();
-const todayMs = Math.floor(now / DAY) * DAY; // 00:00 UTC текущих суток (совпадает с current_date в БД с поясом UTC)
+const todayMs = Math.floor(now / DAY) * DAY; // 00:00 UTC of the current day (matches current_date in the DB with UTC timezone)
 const dayDate = (off: number) => new Date(todayMs + off * DAY);
 
 function mulberry32(seed: number) {
@@ -29,7 +29,7 @@ const pick = <T,>(arr: T[]): T => arr[Math.floor(rnd() * arr.length)];
 const TABLES = ['payments', 'freezes', 'visits', 'bookings', 'workouts', 'client_memberships', 'membership_services',
   'memberships', 'workout_types', 'services', 'rooms', 'trainers', 'clients', 'users'];
 
-// ---------------------------------------------------------------- справочники
+// ---------------------------------------------------------------- reference data
 const ROOMS = [
   { name: 'Тренажёрный зал', capacity: 30, types: ['Силовой тренинг', 'Круговая тренировка'], slots: [8, 12, 18, 20] },
   { name: 'Зал групповых программ', capacity: 20, types: ['Зумба', 'Степ-аэробика', 'Круговая тренировка'], slots: [10, 19, 20] },
@@ -77,13 +77,13 @@ const FEMALE = ['Анастасия', 'Екатерина', 'Виктория', 
 const PATR_M = ['Александрович', 'Дмитриевич', 'Сергеевич', 'Андреевич', 'Михайлович'];
 const PATR_F = ['Александровна', 'Дмитриевна', 'Сергеевна', 'Андреевна', 'Михайловна'];
 
-// ---------------------------------------------------------------- сценарии клиентов
-// p - вероятность посещения подходящего занятия; vUntil - последний день активности (смещение от сегодня).
+// ---------------------------------------------------------------- client scenarios
+// p - probability of attending a suitable class; vUntil - last day of activity (offset from today).
 type MDef = { m: string; start: number; vUntil?: number; freezes?: { start: number; days: number; state: 'completed' | 'active' }[];
   renewal?: boolean; status?: 'CANCELLED' };
 type Scenario = { memberships: MDef[]; p: number; reg?: number; note?: string; extraPayments?: { amount: number; status: 'PENDING' | 'FAILED' | 'REFUNDED'; method: 'CARD_DEMO' | 'CASH' | 'TRANSFER' }[] };
 const P = 0.04;
-const BOOST = 2; // общий множитель вероятности посещения (насыщенность демо-данных)
+const BOOST = 2; // overall attendance probability multiplier (density of demo data)
 const SCEN: Scenario[] = [];
 const put = (idx: number, s: Scenario) => { SCEN[idx] = s; };
 for (let i = 1; i <= 4; i++) put(i, { p: 0.05, note: 'отток: нет посещений 30+ дней при действующем абонементе', memberships: [{ m: 'Безлимит Год', start: -100, vUntil: -45 - i }] });
@@ -131,11 +131,11 @@ async function main() {
     prisma.user.create({ data: { email, passwordHash: hash, role, fullName, phone, createdAt } });
   const regBase = dayDate(-120);
 
-  // --- сотрудники
+  // --- staff
   await mkUser('admin@bison.fit', 'ADMIN', 'Администратор Bison Fitness', '+375291000001', regBase);
   await mkUser('manager@bison.fit', 'MANAGER', 'Руководитель Bison Fitness', '+375291000002', regBase);
 
-  // --- справочники
+  // --- reference data
   const rooms: Record<string, number> = {};
   for (const r of ROOMS) rooms[r.name] = (await prisma.room.create({ data: { name: r.name, capacity: r.capacity } })).id;
   const services: Record<string, number> = {};
@@ -153,7 +153,7 @@ async function main() {
     memberships[m.name] = { id: row.id, total: m.visits, services: new Set(m.services.map((s) => services[s])), days: m.days, price: m.price };
   }
 
-  // --- тренеры
+  // --- trainers
   const trainerIds: number[] = [];
   for (let i = 0; i < TRAINERS.length; i++) {
     const t = TRAINERS[i];
@@ -161,15 +161,15 @@ async function main() {
     trainerIds.push((await prisma.trainer.create({ data: { userId: u.id, specialization: t.spec, bio: `Тренер Bison Fitness: ${t.spec.toLowerCase()}.` } })).id);
   }
 
-  // --- расписание: 6 недель (-21..+21 дней) полное + архив (-90..-22 дней) с вдвое меньшей плотностью
+  // --- schedule: 6 weeks (-21..+21 days) full + archive (-90..-22 days) at half the density
   const busyTrainer = new Set<string>();
   const workoutRows: any[] = [];
   const cancelledPick = new Set<number>();
   for (let off = -90; off <= 21; off++) {
-    const dow = new Date(todayMs + off * DAY).getUTCDay(); // 0 - воскресенье
+    const dow = new Date(todayMs + off * DAY).getUTCDay(); // 0 - Sunday
     for (const room of ROOMS) {
       room.slots.forEach((hour, si) => {
-        if ((dow === 0 || dow === 6) && si % 2 === 1) return; // в выходные вдвое меньше занятий
+        if ((dow === 0 || dow === 6) && si % 2 === 1) return; // half as many classes on weekends
         if (dow === 0 && room.types[0] === 'Персональная тренировка') return;
         if (off < -21 && (((si + off) % 2) + 2) % 2 !== 0) return;
         const typeName = room.types[(off + 100 + si) % room.types.length];
@@ -188,7 +188,7 @@ async function main() {
       });
     }
   }
-  // отменённые занятия (без записей): два в прошлом и два в будущем
+  // cancelled classes (no bookings): two in the past and two in the future
   for (const off of [-10, -5, 4, 9]) {
     const cand = workoutRows.find((w, i) => !cancelledPick.has(i) && w.startTime.getTime() > todayMs + off * DAY + 12 * HOUR - TZ_SHIFT && w.typeId !== types['Персональная тренировка']);
     if (cand) cand.status = 'CANCELLED';
@@ -199,7 +199,7 @@ async function main() {
     capacity: w.capacity, status: w.status, booked: 0 }));
   const wById = new Map(workouts.map((w) => [w.id, w]));
 
-  // --- клиенты, абонементы, платежи, исторические заморозки
+  // --- clients, memberships, payments, historical freezes
   const clients: CS[] = [];
   for (let i = 1; i <= 40; i++) {
     const sc = SCEN[i] ?? { p: P, memberships: [] };
@@ -253,7 +253,7 @@ async function main() {
   };
   const hourMult = (w: WK) => { const h = new Date(w.start + TZ_SHIFT).getUTCHours(); return h >= 18 ? 2 : h <= 10 ? 1 : 0.7; };
 
-  // --- записи и посещения прошедших занятий (хронологически)
+  // --- bookings and visits for past classes (chronologically)
   let bookingsN = 0, visitsN = 0;
   for (const w of workouts) {
     if (w.end >= now) break;
@@ -276,7 +276,7 @@ async function main() {
     }
   }
 
-  // --- активные заморозки (после посещений, чтобы не мешали их генерации)
+  // --- active freezes (after visits so they don't interfere with their generation)
   for (const cs of clients) {
     const def = SCEN[cs.idx]?.memberships ?? [];
     for (let k = 0; k < def.length; k++) {
@@ -300,7 +300,7 @@ async function main() {
     return true;
   };
 
-  // --- демо: ближайшие занятия, где остаётся ровно одно свободное место
+  // --- demo: upcoming classes with exactly one free seat left
   const demoSeats: { id: number; start: string; type: string }[] = [];
   const typeName = (id: number) => Object.keys(types).find((k) => types[k] === id)!;
   const demoCandidates = workouts.filter((w) => w.start > now + 12 * HOUR && w.status === 'SCHEDULED' && ['Хатха-йога', 'Пилатес', 'Бокс'].includes(typeName(w.typeId)));
@@ -321,7 +321,7 @@ async function main() {
   }
   const demoIds = new Set(demoSeats.map((d) => d.id));
 
-  // --- будущие записи (кроме демо-занятий)
+  // --- future bookings (except demo classes)
   for (const w of workouts) {
     if (w.start <= now || demoIds.has(w.id)) continue;
     for (const cs of clients) {
@@ -332,11 +332,11 @@ async function main() {
     }
   }
 
-  // --- финализация: прошедшие занятия завершены; истёкшие абонементы переведены функцией БД
+  // --- finalization: past classes completed; expired memberships transitioned by a DB function
   await prisma.$executeRaw`UPDATE workouts SET status = 'COMPLETED' WHERE status = 'SCHEDULED' AND end_time < now()`;
   const expired = await prisma.$queryRaw<{ n: number }[]>`SELECT expire_memberships() AS n`;
 
-  // --- итоги
+  // --- totals
   const counts = await prisma.$queryRawUnsafe<{ t: string; n: bigint }[]>(
     [...TABLES, 'settings'].map((t) => `SELECT '${t}' AS t, count(*) AS n FROM "${t}"`).join(' UNION ALL '));
   console.log('Строк по таблицам:'); counts.forEach((r) => console.log(`  ${r.t.padEnd(20)} ${r.n}`));

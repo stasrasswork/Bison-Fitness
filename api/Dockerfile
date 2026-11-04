@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 
-# Этап 1: все зависимости (нужны для сборки, prisma CLI и seed через tsx)
+# Stage 1: all dependencies (needed for the build, the Prisma CLI and seeding via tsx)
 FROM node:22-alpine AS deps
 RUN apk add --no-cache openssl
 WORKDIR /app
@@ -8,13 +8,13 @@ COPY package.json package-lock.json ./
 COPY prisma ./prisma
 RUN npm ci
 
-# Этап 2: генерация клиента Prisma и компиляция TypeScript
+# Stage 2: Prisma client generation and TypeScript compilation
 FROM deps AS build
 COPY tsconfig.json ./
 COPY src ./src
 RUN npx prisma generate && npm run build
 
-# Этап 3: рабочий образ
+# Stage 3: runtime image
 FROM node:22-alpine AS runtime
 RUN apk add --no-cache openssl wget
 ENV NODE_ENV=production

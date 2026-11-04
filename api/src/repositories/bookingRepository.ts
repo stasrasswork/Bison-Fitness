@@ -7,7 +7,7 @@ export const bookingInclude = {
 } satisfies Prisma.BookingInclude;
 
 export const bookingRepository = {
-  /** Отменяет будущие активные записи по условию и возвращает времена начала затронутых занятий. */
+  /** Cancels future active bookings matching the condition and returns the start times of the affected classes. */
   async cancelActive(db: Db, where: Prisma.BookingWhereInput): Promise<Date[]> {
     const affected = await db.booking.findMany({
       where: { AND: [where, { status: 'BOOKED', workout: { startTime: { gt: new Date() } } }] },

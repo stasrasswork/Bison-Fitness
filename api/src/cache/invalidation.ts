@@ -25,7 +25,7 @@ export async function invalidateDashboards(): Promise<void> {
   await deleteByPattern('dash:*');
 }
 
-/** Запись/отмена записи, изменение занятия: расписание затронутой недели и дашборды. */
+/** Booking/cancelling a booking, changing a class: invalidates the schedule of the affected week and dashboards. */
 export async function invalidateAfterScheduleChange(...instants: Array<Date | null | undefined>): Promise<void> {
   await Promise.all([invalidateScheduleWeeks(instants), invalidateDashboards()]);
 }

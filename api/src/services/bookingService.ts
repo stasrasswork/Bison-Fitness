@@ -16,7 +16,7 @@ type BookingRow = Prisma.BookingGetPayload<{ include: typeof bookingInclude }>;
 const MAX_ATTEMPTS = 6;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-/** Выполняет Serializable-транзакцию с повтором при конфликте сериализации. */
+/** Runs a Serializable transaction, retrying on serialization conflicts. */
 export async function runSerializable<T>(fn: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T> {
   for (let attempt = 1; ; attempt += 1) {
     try {

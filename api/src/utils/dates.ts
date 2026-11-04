@@ -21,24 +21,24 @@ export function maxDate(a: Date, b: Date): Date {
   return a.getTime() >= b.getTime() ? a : b;
 }
 
-/** Начало суток по Europe/Minsk (в UTC) для календарной даты. */
+/** Start of the day in Europe/Minsk (as UTC) for a calendar date. */
 export function minskDayStart(dateOnly: Date): Date {
   return new Date(dateOnly.getTime() - MINSK_OFFSET_MS);
 }
 
-/** Календарная дата по Europe/Minsk для момента времени (как UTC-полночь). */
+/** Calendar date in Europe/Minsk for a point in time (as UTC midnight). */
 export function minskDateOf(instant: Date): Date {
   const shifted = instant.getTime() + MINSK_OFFSET_MS;
   return new Date(Math.floor(shifted / DAY_MS) * DAY_MS);
 }
 
-/** Понедельник недели (UTC-полночь календарной даты), содержащей дату. */
+/** Monday of the week (UTC midnight of the calendar date) containing the date. */
 export function weekMonday(dateOnly: Date): Date {
   const dow = (dateOnly.getUTCDay() + 6) % 7;
   return addDays(dateOnly, -dow);
 }
 
-/** ISO-неделя в формате yyyy-ww для понедельника. */
+/** ISO week in yyyy-ww format for a Monday. */
 export function isoWeekLabel(monday: Date): string {
   const thursday = addDays(monday, 3);
   const year = thursday.getUTCFullYear();
