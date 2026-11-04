@@ -1,5 +1,5 @@
--- Ручная миграция 3: пороги бизнес-правил в таблице settings (менять можно без правки кода).
--- ON CONFLICT DO NOTHING - повторное применение не затирает значения, изменённые администратором.
+-- Manual migration 3: business rule thresholds in the settings table (can be changed without code changes).
+-- ON CONFLICT DO NOTHING - re-applying does not overwrite values changed by an administrator.
 INSERT INTO "settings" ("key", "value", "description") VALUES
   ('freeze_max_days',        '30', 'Максимальная длительность одной заморозки, дней'),
   ('freeze_max_per_year',    '2',  'Максимум заморозок одного клиента за год (365 дней до начала новой)'),
@@ -8,8 +8,8 @@ INSERT INTO "settings" ("key", "value", "description") VALUES
   ('churn_days_after_expiry','14', 'Отток: дней после окончания абонемента без продления')
 ON CONFLICT ("key") DO NOTHING;
 
--- Вспомогательная функция чтения целочисленной настройки с запасным значением.
--- Используется триггерами и функциями оттока, чтобы пороги не были зашиты в коде.
+-- Helper function that reads an integer setting with a fallback default.
+-- Used by triggers and churn functions so that thresholds are not hard-coded in the code.
 CREATE OR REPLACE FUNCTION get_setting_int(p_key text, p_default integer)
 RETURNS integer
 LANGUAGE sql

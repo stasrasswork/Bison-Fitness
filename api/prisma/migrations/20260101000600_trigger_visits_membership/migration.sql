@@ -1,10 +1,10 @@
--- Ручная миграция 6: списание посещений и автопереход статусов абонемента.
--- Коды ошибок (SQLSTATE 'P0001'): NO_VISITS_LEFT.
+-- Manual migration 6: visit debiting and automatic membership status transitions.
+-- Error codes (SQLSTATE 'P0001'): NO_VISITS_LEFT.
 
--- (г, часть 1) BEFORE-триггер абонемента клиента:
---  * visits_used не может превышать visits_total (кросс-табличный аналог CHECK);
---  * при исчерпании посещений ACTIVE автоматически становится EXPIRED;
---  * если посещение откатили (visits_used уменьшился) и абонемент по дате ещё действует - EXPIRED -> ACTIVE.
+-- (c, part 1) BEFORE trigger on the client membership:
+--  * visits_used cannot exceed visits_total (a cross-table analogue of CHECK);
+--  * when visits are exhausted, ACTIVE automatically becomes EXPIRED;
+--  * if a visit was rolled back (visits_used decreased) and the membership is still valid by date - EXPIRED -> ACTIVE.
 CREATE OR REPLACE FUNCTION trg_client_memberships_status()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -36,12 +36,12 @@ CREATE TRIGGER trg_client_memberships_status
 BEFORE INSERT OR UPDATE OF "visits_used", "status", "membership_id" ON "client_memberships"
 FOR EACH ROW EXECUTE FUNCTION trg_client_memberships_status();
 
--- (б) AFTER-триггер посещений: учитываются только посещения со статусом ATTENDED.
+-- (b) AFTER trigger on visits: only visits with status ATTENDED are counted.
 --  INSERT ATTENDED  -> visits_used + 1
 --  DELETE ATTENDED  -> visits_used - 1
---  UPDATE           -> откат старого учёта (если был ATTENDED) и применение нового (если стал ATTENDED);
---                      работает и при смене статуса, и при переносе на другой абонемент.
--- Абонемент блокируется (FOR UPDATE), счётчик меняется в той же транзакции, что и посещение.
+--  UPDATE           -> roll back the old accounting (if it was ATTENDED) and apply the new one (if it became ATTENDED);
+--                      works both for a status change and for a transfer to another membership.
+-- The membership is locked (FOR UPDATE), the counter changes in the same transaction as the visit.
 CREATE OR REPLACE FUNCTION trg_visits_apply_usage()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -67,4 +67,4 @@ CREATE TRIGGER trg_visits_apply_usage
 AFTER INSERT OR UPDATE OF "status", "client_membership_id" OR DELETE ON "visits"
 FOR EACH ROW EXECUTE FUNCTION trg_visits_apply_usage();
 
--- Пакетная функция expire_memberships() определена в миграции 000700 (она сначала завершает истёкшие заморозки).
+-- The batch function expire_memberships() is defined in migration 000700 (it first completes expired freezes).

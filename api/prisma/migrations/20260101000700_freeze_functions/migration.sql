@@ -1,8 +1,8 @@
--- Ручная миграция 7: заморозки абонементов и пакетное истечение абонементов.
--- Коды ошибок (SQLSTATE 'P0001'): MEMBERSHIP_NOT_ACTIVE, FREEZE_TOO_LONG, FREEZE_LIMIT_PER_YEAR.
--- Лимиты берутся из settings: freeze_max_days, freeze_max_per_year.
+-- Manual migration 7: membership freezes and batch expiration of memberships.
+-- Error codes (SQLSTATE 'P0001'): MEMBERSHIP_NOT_ACTIVE, FREEZE_TOO_LONG, FREEZE_LIMIT_PER_YEAR.
+-- Limits are taken from settings: freeze_max_days, freeze_max_per_year.
 
--- Проверка лимитов перед созданием активной заморозки (защита на уровне СУБД, дублирует проверки API).
+-- Limit check before creating an active freeze (DBMS-level protection, duplicates the API checks).
 CREATE OR REPLACE FUNCTION trg_freezes_check_limits()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -29,7 +29,7 @@ BEGIN
       DETAIL = format('days=%s, max=%s', NEW."days", get_setting_int('freeze_max_days', 30));
   END IF;
 
-  -- Заморозки клиента за 365 дней до начала новой (отменённые не считаются).
+  -- The client's freezes within 365 days before the start of the new one (cancelled ones are not counted).
   SELECT COUNT(*) INTO v_count
   FROM "freezes" f
   JOIN "client_memberships" cm ON cm."id" = f."client_membership_id"
@@ -50,10 +50,10 @@ CREATE TRIGGER trg_freezes_check_limits
 BEFORE INSERT ON "freezes"
 FOR EACH ROW EXECUTE FUNCTION trg_freezes_check_limits();
 
--- (в) Функция продления: заморозка ACTIVE сдвигает end_date абонемента на days и переводит абонемент в FROZEN;
--- завершение (COMPLETED) возвращает ACTIVE; досрочная отмена (CANCELLED) возвращает ACTIVE и уменьшает
--- end_date на неиспользованные дни заморозки. Использованными считаются полные дни до сегодняшнего
--- (current_date - start_date), ограниченные длиной заморозки.
+-- (c) Extension function: an ACTIVE freeze shifts the membership's end_date by days and sets the membership to FROZEN;
+-- completion (COMPLETED) returns it to ACTIVE; early cancellation (CANCELLED) returns it to ACTIVE and reduces
+-- end_date by the unused freeze days. Used days are the full days up to today
+-- (current_date - start_date), capped by the freeze length.
 CREATE OR REPLACE FUNCTION extend_membership_on_freeze()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -71,7 +71,7 @@ BEGIN
     RETURN NULL;
   END IF;
 
-  -- UPDATE статуса: интересует только переход из ACTIVE.
+  -- Status UPDATE: only the transition from ACTIVE is of interest.
   IF OLD."status" = 'ACTIVE' AND NEW."status" = 'COMPLETED' THEN
     UPDATE "client_memberships" SET "status" = 'ACTIVE'
     WHERE "id" = NEW."client_membership_id" AND "status" = 'FROZEN';
@@ -98,7 +98,7 @@ FOR EACH ROW
 WHEN (OLD."status" IS DISTINCT FROM NEW."status")
 EXECUTE FUNCTION extend_membership_on_freeze();
 
--- Автозавершение заморозок, срок которых истёк (для ночного задания). Триггер вернёт абонементы в ACTIVE.
+-- Automatically completes freezes whose term has expired (for the nightly job). The trigger returns the memberships to ACTIVE.
 CREATE OR REPLACE FUNCTION complete_expired_freezes()
 RETURNS integer
 LANGUAGE plpgsql
@@ -113,9 +113,9 @@ BEGIN
 END;
 $$;
 
--- (г, часть 2) Пакетный перевод ACTIVE -> EXPIRED (ночное задание node-cron).
--- Сначала завершаются истёкшие заморозки, затем истекают абонементы: по дате окончания
--- или исчерпанию посещений. Абонементы в статусе FROZEN не трогаем. Возвращает число переведённых.
+-- (c, part 2) Batch transition ACTIVE -> EXPIRED (nightly node-cron job).
+-- First expired freezes are completed, then memberships expire: by end date
+-- or by exhausted visits. Memberships with status FROZEN are left untouched. Returns the number of transitioned rows.
 CREATE OR REPLACE FUNCTION expire_memberships()
 RETURNS integer
 LANGUAGE plpgsql

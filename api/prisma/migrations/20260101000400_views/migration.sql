@@ -1,7 +1,7 @@
--- Ручная миграция 4: представления для аналитики и оттока.
--- Календарные день и час считаются по часовому поясу клуба (Europe/Minsk), а не по поясу сервера.
+-- Manual migration 4: views for analytics and churn.
+-- Calendar day and hour are computed in the club's time zone (Europe/Minsk), not the server's time zone.
 
--- Свободные места по каждому занятию (в том числе по отменённым: у них booked = 0).
+-- Free seats for each workout (including cancelled ones: their booked = 0).
 CREATE OR REPLACE VIEW "v_workout_free_seats" AS
 SELECT
   w."id"                                                             AS workout_id,
@@ -12,9 +12,9 @@ FROM "workouts" w
 LEFT JOIN "bookings" b ON b."workout_id" = w."id"
 GROUP BY w."id", w."capacity";
 
--- Загрузка залов: по залу, календарному дню и часу начала занятия.
--- booked_seats - занятые места, total_capacity - сумма вместимости занятий, load_pct - процент загрузки.
--- Отменённые занятия не учитываются. Фильтр по периоду задаёт API (WHERE day BETWEEN ...).
+-- Hall load: by room, calendar day and workout start hour.
+-- booked_seats - occupied seats, total_capacity - sum of workout capacities, load_pct - load percentage.
+-- Cancelled workouts are excluded. The period filter is set by the API (WHERE day BETWEEN ...).
 CREATE OR REPLACE VIEW "v_hall_load" AS
 SELECT
   w."room_id"                                                         AS room_id,
@@ -29,8 +29,8 @@ WHERE w."status" <> 'CANCELLED'
 GROUP BY w."room_id", (w."start_time" AT TIME ZONE 'Europe/Minsk')::date,
          EXTRACT(HOUR FROM (w."start_time" AT TIME ZONE 'Europe/Minsk'));
 
--- Загрузка тренеров за всё время по неотменённым занятиям (тренеры без занятий тоже присутствуют, с нулями).
--- Для отчёта за период API использует тот же запрос с условием по workouts.start_time ($queryRaw).
+-- Trainer load over all time for non-cancelled workouts (trainers without workouts are included, with zeros).
+-- For a period report the API uses the same query with a condition on workouts.start_time ($queryRaw).
 CREATE OR REPLACE VIEW "v_trainer_load" AS
 SELECT
   t."id"                                                              AS trainer_id,
@@ -58,7 +58,7 @@ LEFT JOIN (
   GROUP BY w."trainer_id"
 ) uc ON uc."trainer_id" = t."id";
 
--- Последнее фактическое посещение клиента (для отчёта по оттоку). У клиентов без посещений last_visit_at = NULL.
+-- Client's last actual visit (for the churn report). For clients without visits last_visit_at = NULL.
 CREATE OR REPLACE VIEW "v_client_last_visit" AS
 SELECT
   c."id"                 AS client_id,

@@ -1,67 +1,67 @@
--- Ручная миграция 1: ограничения целостности, которые Prisma не умеет описывать в schema.prisma
--- (CHECK, частичный уникальный индекс, EXCLUDE). Бизнес-инварианты защищаются на уровне СУБД,
--- чтобы их нельзя было нарушить ни из API, ни из SQL-консоли.
+-- Manual migration 1: integrity constraints that Prisma cannot express in schema.prisma
+-- (CHECK, partial unique index, EXCLUDE). Business invariants are enforced at the DBMS level
+-- so they cannot be violated either from the API or from an SQL console.
 
--- Расширение btree_gist нужно, чтобы в EXCLUDE-ограничениях использовать оператор "=" для int
--- вместе с оператором пересечения диапазонов "&&".
+-- The btree_gist extension is needed to use the "=" operator for int
+-- together with the range overlap operator "&&" in EXCLUDE constraints.
 CREATE EXTENSION IF NOT EXISTS btree_gist;
 
 -- ---------------------------------------------------------------------------
--- Занятия (workouts)
+-- Workouts (workouts)
 -- ---------------------------------------------------------------------------
--- Занятие должно заканчиваться строго после начала.
+-- A workout must end strictly after it starts.
 ALTER TABLE "workouts" ADD CONSTRAINT "chk_workouts_time_order" CHECK ("end_time" > "start_time");
--- Вместимость занятия положительна.
+-- Workout capacity is positive.
 ALTER TABLE "workouts" ADD CONSTRAINT "chk_workouts_capacity_positive" CHECK ("capacity" > 0);
 
 -- ---------------------------------------------------------------------------
--- Залы (rooms)
+-- Rooms (rooms)
 -- ---------------------------------------------------------------------------
 ALTER TABLE "rooms" ADD CONSTRAINT "chk_rooms_capacity_positive" CHECK ("capacity" > 0);
 
 -- ---------------------------------------------------------------------------
--- Абонементы (memberships): прайс-лист
+-- Memberships (memberships): price list
 -- ---------------------------------------------------------------------------
 ALTER TABLE "memberships" ADD CONSTRAINT "chk_memberships_price_nonneg" CHECK ("price" >= 0);
 ALTER TABLE "memberships" ADD CONSTRAINT "chk_memberships_duration_positive" CHECK ("duration_days" > 0);
--- NULL означает безлимит, иначе число посещений должно быть положительным.
+-- NULL means unlimited, otherwise the number of visits must be positive.
 ALTER TABLE "memberships" ADD CONSTRAINT "chk_memberships_visits_total_positive"
   CHECK ("visits_total" IS NULL OR "visits_total" > 0);
 
 -- ---------------------------------------------------------------------------
--- Абонементы клиентов (client_memberships)
+-- Client memberships (client_memberships)
 -- ---------------------------------------------------------------------------
--- Использованных посещений не может быть отрицательное число и больше, чем лимит.
--- visits_total лежит в memberships, поэтому ограничение на лимит реализовано в триггере
--- (миграция 000600); здесь - только неотрицательность и порядок дат.
+-- The number of used visits cannot be negative or exceed the limit.
+-- visits_total lives in memberships, so the limit check is implemented in a trigger
+-- (migration 000600); only non-negativity and date order are enforced here.
 ALTER TABLE "client_memberships" ADD CONSTRAINT "chk_client_memberships_visits_used_nonneg" CHECK ("visits_used" >= 0);
 ALTER TABLE "client_memberships" ADD CONSTRAINT "chk_client_memberships_dates" CHECK ("end_date" >= "start_date");
 
 -- ---------------------------------------------------------------------------
--- Заморозки (freezes)
+-- Freezes (freezes)
 -- ---------------------------------------------------------------------------
 ALTER TABLE "freezes" ADD CONSTRAINT "chk_freezes_dates" CHECK ("end_date" >= "start_date");
 ALTER TABLE "freezes" ADD CONSTRAINT "chk_freezes_days_positive" CHECK ("days" > 0);
--- Число дней обязано совпадать с длиной интервала (включая обе границы).
+-- The number of days must match the interval length (both bounds included).
 ALTER TABLE "freezes" ADD CONSTRAINT "chk_freezes_days_match" CHECK ("days" = ("end_date" - "start_date") + 1);
 
 -- ---------------------------------------------------------------------------
--- Платежи (payments)
+-- Payments (payments)
 -- ---------------------------------------------------------------------------
 ALTER TABLE "payments" ADD CONSTRAINT "chk_payments_amount_nonneg" CHECK ("amount" >= 0);
 
 -- ---------------------------------------------------------------------------
--- Частичный уникальный индекс: клиент не может иметь две АКТИВНЫЕ записи на одно занятие.
--- Отменённые записи не мешают повторной записи (история сохраняется).
+-- Partial unique index: a client cannot have two ACTIVE bookings for the same workout.
+-- Cancelled bookings do not block re-booking (history is preserved).
 -- ---------------------------------------------------------------------------
 CREATE UNIQUE INDEX "uq_bookings_active_client_workout"
   ON "bookings" ("client_id", "workout_id")
   WHERE "status" = 'BOOKED';
 
 -- ---------------------------------------------------------------------------
--- EXCLUDE: нет пересечений занятий у одного тренера и в одном зале.
--- Отменённые занятия не занимают ни тренера, ни зал. Диапазон полуоткрытый [start, end),
--- поэтому занятие 10:00-11:00 и 11:00-12:00 не конфликтуют.
+-- EXCLUDE: no overlapping workouts for the same trainer or the same room.
+-- Cancelled workouts occupy neither the trainer nor the room. The range is half-open [start, end),
+-- so workouts 10:00-11:00 and 11:00-12:00 do not conflict.
 -- ---------------------------------------------------------------------------
 ALTER TABLE "workouts" ADD CONSTRAINT "excl_workouts_trainer_overlap"
   EXCLUDE USING gist ("trainer_id" WITH =, tstzrange("start_time", "end_time") WITH &&)

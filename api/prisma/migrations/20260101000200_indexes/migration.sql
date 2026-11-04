@@ -1,52 +1,52 @@
--- Ручная миграция 2: недостающие индексы (пункт B6 плана).
--- Уже созданы в init-миграции из schema.prisma:
---   idx_workouts_start_room            workouts(start_time, room_id)       - расписание по датам/залу, тепловая карта
---   idx_workouts_trainer_start         workouts(trainer_id, start_time)    - расписание тренера, загрузка тренеров
---   idx_bookings_workout_status        bookings(workout_id, status)        - подсчёт занятых мест, список записанных
---   idx_client_memberships_client_status_end  client_memberships(client_id, status, end_date) - поиск действующего абонемента клиента
---   idx_visits_client_visited          visits(client_id, visited_at)       - история посещений, последний визит, отток
---   idx_payments_client_paid           payments(client_id, paid_at)        - история платежей клиента
---   uq_visits_client_workout           visits(client_id, workout_id)       - одна отметка на клиента и занятие
--- Ниже - индексы для остальных частых запросов.
+-- Manual migration 2: missing indexes (item B6 of the plan).
+-- Already created in the init migration from schema.prisma:
+--   idx_workouts_start_room            workouts(start_time, room_id)       - schedule by date/room, heatmap
+--   idx_workouts_trainer_start         workouts(trainer_id, start_time)    - trainer schedule, trainer load
+--   idx_bookings_workout_status        bookings(workout_id, status)        - count of occupied seats, list of booked clients
+--   idx_client_memberships_client_status_end  client_memberships(client_id, status, end_date) - find client's active membership
+--   idx_visits_client_visited          visits(client_id, visited_at)       - visit history, last visit, churn
+--   idx_payments_client_paid           payments(client_id, paid_at)        - client payment history
+--   uq_visits_client_workout           visits(client_id, workout_id)       - one attendance mark per client and workout
+-- Below are indexes for the other frequent queries.
 
--- Мои записи (ЛК клиента), проверка пересечения занятий клиента: WHERE client_id=? AND status='BOOKED'.
+-- Client's own bookings (client cabinet), overlap check for client's workouts: WHERE client_id=? AND status='BOOKED'.
 CREATE INDEX "idx_bookings_client_status" ON "bookings" ("client_id", "status");
 
--- Поиск записей по абонементу (подсчёт, перенос при отмене абонемента): FK client_membership_id.
+-- Bookings by membership (counting, transfer on membership cancellation): FK client_membership_id.
 CREATE INDEX "idx_bookings_client_membership" ON "bookings" ("client_membership_id");
 
--- Список отметок посещаемости занятия: WHERE workout_id=? (уникальный индекс начинается с client_id).
+-- List of attendance marks for a workout: WHERE workout_id=? (the unique index starts with client_id).
 CREATE INDEX "idx_visits_workout" ON "visits" ("workout_id");
 
--- Пересчёт visits_used и триггеры списания: WHERE client_membership_id=?.
+-- Recalculating visits_used and debit triggers: WHERE client_membership_id=?.
 CREATE INDEX "idx_visits_client_membership" ON "visits" ("client_membership_id");
 
--- Отчёт по продажам: SUM(amount) WHERE status='PAID' AND paid_at BETWEEN ? AND ?.
--- Частичный индекс компактнее: хранит только оплаченные платежи.
+-- Sales report: SUM(amount) WHERE status='PAID' AND paid_at BETWEEN ? AND ?.
+-- A partial index is more compact: it stores only paid payments.
 CREATE INDEX "idx_payments_paid_at" ON "payments" ("paid_at") WHERE "status" = 'PAID';
 
--- Платежи по абонементу клиента (FK, карточка абонемента).
+-- Payments by client membership (FK, membership card).
 CREATE INDEX "idx_payments_client_membership" ON "payments" ("client_membership_id");
 
--- Лимиты заморозки: WHERE client_membership_id=? AND status<>'CANCELLED' AND start_date >= ?.
+-- Freeze limits: WHERE client_membership_id=? AND status<>'CANCELLED' AND start_date >= ?.
 CREATE INDEX "idx_freezes_membership_status" ON "freezes" ("client_membership_id", "status");
 
--- Ночное задание завершения заморозок: WHERE status='ACTIVE' AND end_date < current_date.
+-- Nightly job completing freezes: WHERE status='ACTIVE' AND end_date < current_date.
 CREATE INDEX "idx_freezes_active_end" ON "freezes" ("end_date") WHERE "status" = 'ACTIVE';
 
--- Ночное задание expire_memberships(): WHERE status='ACTIVE' AND end_date < current_date;
--- аналитика действующих абонементов. Частичный индекс только по действующим.
+-- Nightly job expire_memberships(): WHERE status='ACTIVE' AND end_date < current_date;
+-- analytics of active memberships. Partial index covering active memberships only.
 CREATE INDEX "idx_client_memberships_active_end" ON "client_memberships" ("end_date") WHERE "status" = 'ACTIVE';
 
--- Каталог занятий с фильтром по типу тренировки: WHERE type_id=? AND start_time >= ?.
+-- Workout catalog filtered by workout type: WHERE type_id=? AND start_time >= ?.
 CREATE INDEX "idx_workouts_type_start" ON "workouts" ("type_id", "start_time");
 
--- Типы тренировок услуги (FK, справочники).
+-- Workout types of a service (FK, reference data).
 CREATE INDEX "idx_workout_types_service" ON "workout_types" ("service_id");
 
--- Обратный поиск абонементов, покрывающих услугу (проверка при записи): WHERE service_id=?.
--- Первичный ключ (membership_id, service_id) этот запрос не ускоряет.
+-- Reverse lookup of memberships covering a service (check on booking): WHERE service_id=?.
+-- The primary key (membership_id, service_id) does not speed up this query.
 CREATE INDEX "idx_membership_services_service" ON "membership_services" ("service_id");
 
--- Динамика регистраций новых клиентов в аналитике: WHERE registered_at BETWEEN ? AND ?.
+-- Trend of new client registrations in analytics: WHERE registered_at BETWEEN ? AND ?.
 CREATE INDEX "idx_clients_registered_at" ON "clients" ("registered_at");

@@ -1,17 +1,17 @@
--- Ручная миграция 8: признак оттока клиента (пороги из settings).
+-- Manual migration 8: client churn flag (thresholds from settings).
 --
--- Правило. Клиент без единого (не отменённого) абонемента - не отток (потенциальный клиент).
--- Причины оттока:
---   MEMBERSHIP_EXPIRED - нет действующего (ACTIVE/FROZEN) абонемента, и последний закончился
---                        не позднее чем за churn_days_after_expiry дней до даты расчёта (без продления);
---   NO_VISITS          - с момента последней активности прошло не менее churn_days_no_visit дней;
---                        активность = последнее посещение (ATTENDED) либо начало последнего абонемента
---                        (чтобы только что продливший клиент без визитов не считался ушедшим);
---   BOTH               - выполнены оба условия.
--- Заморозка не считается оттоком: у клиента с активной заморозкой абонемент FROZEN, условие NO_VISITS
--- для него не применяется.
+-- Rule. A client without a single (non-cancelled) membership is not churned (a potential client).
+-- Churn reasons:
+--   MEMBERSHIP_EXPIRED - no current (ACTIVE/FROZEN) membership, and the last one ended
+--                        no later than churn_days_after_expiry days before the calculation date (not renewed);
+--   NO_VISITS          - at least churn_days_no_visit days have passed since the last activity;
+--                        activity = the last visit (ATTENDED) or the start of the last membership
+--                        (so that a client who just renewed without visits is not counted as churned);
+--   BOTH               - both conditions are met.
+-- A freeze is not considered churn: for a client with an active freeze the membership is FROZEN, and the NO_VISITS
+-- condition does not apply to them.
 
--- Причина оттока на дату или NULL, если клиент не в оттоке.
+-- Churn reason on a date, or NULL if the client is not churned.
 CREATE OR REPLACE FUNCTION churn_reason(p_client_id integer, p_as_of date)
 RETURNS text
 LANGUAGE plpgsql
@@ -58,7 +58,7 @@ BEGIN
 END;
 $$;
 
--- (д) Признак оттока клиента на дату.
+-- (d) Client churn flag on a date.
 CREATE OR REPLACE FUNCTION is_churned(p_client_id integer, p_as_of date DEFAULT current_date)
 RETURNS boolean
 LANGUAGE sql
@@ -67,7 +67,7 @@ AS $$
   SELECT churn_reason(p_client_id, p_as_of) IS NOT NULL;
 $$;
 
--- (д) Список клиентов в оттоке на дату (только активные пользователи).
+-- (d) List of churned clients on a date (active users only).
 CREATE OR REPLACE FUNCTION churn_clients(p_as_of date DEFAULT current_date)
 RETURNS TABLE (
   client_id           integer,

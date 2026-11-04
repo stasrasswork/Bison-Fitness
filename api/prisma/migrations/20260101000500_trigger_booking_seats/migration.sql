@@ -1,12 +1,12 @@
--- Ручная миграция 5: контроль мест при записи и согласованность занятий.
--- Ошибки бизнес-правил поднимаются как RAISE EXCEPTION с SQLSTATE 'P0001' (raise_exception)
--- и стабильным кодом в MESSAGE, по которому API различает причину:
+-- Manual migration 5: seat control on booking and workout consistency.
+-- Business rule errors are raised as RAISE EXCEPTION with SQLSTATE 'P0001' (raise_exception)
+-- and a stable code in MESSAGE, by which the API distinguishes the cause:
 --   NO_FREE_SEATS, WORKOUT_NOT_BOOKABLE, MEMBERSHIP_CLIENT_MISMATCH,
 --   CAPACITY_EXCEEDS_ROOM, CAPACITY_BELOW_BOOKED.
 
--- (а) Триггер записи на занятие.
--- Сначала блокируем строку занятия (SELECT ... FOR UPDATE): параллельные записи на одно занятие
--- выстраиваются в очередь, каждая видит результат предыдущей и гонка за последнее место невозможна.
+-- (a) Trigger for booking a workout.
+-- First lock the workout row (SELECT ... FOR UPDATE): parallel bookings for the same workout
+-- are queued, each sees the result of the previous one, so a race for the last seat is impossible.
 CREATE OR REPLACE FUNCTION trg_bookings_check_seats()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -17,19 +17,19 @@ DECLARE
   v_booked   integer;
   v_owner    integer;
 BEGIN
-  -- Абонемент должен принадлежать тому же клиенту, что и запись.
+  -- The membership must belong to the same client as the booking.
   SELECT cm."client_id" INTO v_owner FROM "client_memberships" cm WHERE cm."id" = NEW."client_membership_id";
   IF v_owner IS DISTINCT FROM NEW."client_id" THEN
     RAISE EXCEPTION 'MEMBERSHIP_CLIENT_MISMATCH' USING ERRCODE = 'P0001',
       DETAIL = format('client_id=%s, client_membership_id=%s', NEW."client_id", NEW."client_membership_id");
   END IF;
 
-  -- Проверки мест нужны только для активной записи.
+  -- Seat checks are needed only for an active booking.
   IF NEW."status" <> 'BOOKED' THEN
     RETURN NEW;
   END IF;
 
-  -- Обновление, не меняющее занятие и статус (например, смена абонемента), места не занимает.
+  -- An update that changes neither the workout nor the status (e.g. a membership change) does not take a seat.
   IF TG_OP = 'UPDATE' AND OLD."status" = 'BOOKED' AND OLD."workout_id" = NEW."workout_id" THEN
     RETURN NEW;
   END IF;
@@ -63,7 +63,7 @@ CREATE TRIGGER trg_bookings_check_seats
 BEFORE INSERT OR UPDATE OF "status", "workout_id", "client_membership_id" ON "bookings"
 FOR EACH ROW EXECUTE FUNCTION trg_bookings_check_seats();
 
--- Если занятие отменяется, все активные записи на него автоматически отменяются.
+-- If a workout is cancelled, all its active bookings are automatically cancelled.
 CREATE OR REPLACE FUNCTION trg_workouts_cancel_bookings()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -81,7 +81,7 @@ FOR EACH ROW
 WHEN (NEW."status" = 'CANCELLED' AND OLD."status" <> 'CANCELLED')
 EXECUTE FUNCTION trg_workouts_cancel_bookings();
 
--- Вместимость занятия не может превышать вместимость зала и быть меньше числа уже записанных.
+-- Workout capacity cannot exceed the room capacity or be less than the number of already booked clients.
 CREATE OR REPLACE FUNCTION trg_workouts_check_capacity()
 RETURNS trigger
 LANGUAGE plpgsql
