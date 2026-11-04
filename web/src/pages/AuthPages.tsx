@@ -27,7 +27,7 @@ export function LoginPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const rawFrom = (location.state as { from?: string } | null)?.from;
-  // Путь из state может относиться к другой роли (например, после входа под другим аккаунтом): тогда идём на домашнюю страницу роли
+  // A path from state may belong to a different role (e.g. after logging in with another account): in that case go to the role's home page
   const targetFor = (role: Role) => (rawFrom && canAccessPath(rawFrom, role) ? rawFrom : homePathFor(role));
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');

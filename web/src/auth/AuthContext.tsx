@@ -82,7 +82,7 @@ export function useAuth(): AuthState {
   return ctx;
 }
 
-// Закрытые разделы и роли, которым они доступны (должно совпадать с App.tsx и RequireRole).
+// Protected sections and the roles allowed to access them (must match App.tsx and RequireRole).
 const PROTECTED_SECTIONS: { prefix: string; roles: Role[] }[] = [
   { prefix: '/cabinet', roles: ['CLIENT'] },
   { prefix: '/trainer', roles: ['TRAINER'] },
@@ -92,7 +92,7 @@ const PROTECTED_SECTIONS: { prefix: string; roles: Role[] }[] = [
   { prefix: '/profile', roles: ['TRAINER', 'ADMIN', 'MANAGER'] },
 ];
 
-/** Можно ли роли открыть путь (без учёта query/hash). Публичные пути доступны всем. */
+/** Whether the role may open the path (ignoring query/hash). Public paths are open to everyone. */
 export function canAccessPath(path: string, role: Role): boolean {
   const pathname = path.split(/[?#]/)[0];
   const section = PROTECTED_SECTIONS.find((s) => pathname === s.prefix || pathname.startsWith(s.prefix + '/'));
