@@ -1,0 +1,177 @@
+import { useState, type FormEvent } from 'react';
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
+import { useAuth, homePathFor, canAccessPath } from '../auth/AuthContext';
+import { ApiError } from '../api/client';
+import type { Role } from '../api/types';
+import { Field } from '../components/ui';
+import { errorText } from '../components/States';
+
+function fieldErrors(e: unknown): Record<string, string> {
+  const out: Record<string, string> = {};
+  if (e instanceof ApiError && e.code === 'VALIDATION_ERROR' && Array.isArray(e.details)) {
+    for (const d of e.details as { path: string; message: string }[]) out[d.path] = d.message;
+  }
+  return out;
+}
+
+const DEMO_PASSWORD = 'Demo123!';
+const DEMO_ACCOUNTS = [
+  { label: 'Администратор', email: 'admin@bison.fit' },
+  { label: 'Руководитель', email: 'manager@bison.fit' },
+  { label: 'Тренер', email: 'trainer1@bison.fit' },
+  { label: 'Клиент', email: 'client01@bison.fit' },
+];
+
+export function LoginPage() {
+  const { user, login } = useAuth();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const rawFrom = (location.state as { from?: string } | null)?.from;
+  // Путь из state может относиться к другой роли (например, после входа под другим аккаунтом): тогда идём на домашнюю страницу роли
+  const targetFor = (role: Role) => (rawFrom && canAccessPath(rawFrom, role) ? rawFrom : homePathFor(role));
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  if (user) return <Navigate to={targetFor(user.role)} replace />;
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    if (!email.trim() || !password) {
+      setError('Введите e-mail и пароль');
+      return;
+    }
+    setBusy(true);
+    try {
+      const u = await login(email.trim(), password);
+      navigate(targetFor(u.role), { replace: true });
+    } catch (err) {
+      setError(errorText(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="auth-card">
+      <h1>Вход</h1>
+      <p className="muted">Войдите в личный кабинет Bison Fitness.</p>
+      <form className="form" onSubmit={submit} noValidate>
+        <Field label="E-mail">
+          <input type="email" name="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} />
+        </Field>
+        <Field label="Пароль">
+          <input type="password" name="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+        </Field>
+        {error && <div className="alert alert-error" role="alert">{error}</div>}
+        <button className="btn btn-primary btn-block" type="submit" disabled={busy}>
+          {busy ? 'Входим...' : 'Войти'}
+        </button>
+      </form>
+      <div className="demo-logins">
+        <p className="muted small">Демо-доступ (пароль у всех «Demo123!»):</p>
+        <div className="demo-logins-grid">
+          {DEMO_ACCOUNTS.map((a) => (
+            <button
+              key={a.email}
+              type="button"
+              className="btn btn-secondary btn-sm"
+              onClick={() => {
+                setEmail(a.email);
+                setPassword(DEMO_PASSWORD);
+                setError(null);
+              }}
+            >
+              {a.label}
+            </button>
+          ))}
+        </div>
+      </div>
+      <p className="muted small">
+        Нет аккаунта? <Link to="/register">Зарегистрируйтесь</Link>
+      </p>
+    </div>
+  );
+}
+
+export function RegisterPage() {
+  const { user, register } = useAuth();
+  const navigate = useNavigate();
+  const [form, setForm] = useState({ fullName: '', email: '', phone: '', password: '', confirm: '' });
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  if (user) return <Navigate to={homePathFor(user.role)} replace />;
+
+  const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) => setForm({ ...form, [k]: e.target.value });
+
+  const validate = (): Record<string, string> => {
+    const v: Record<string, string> = {};
+    if (form.fullName.trim().length < 3) v.fullName = 'Укажите ФИО полностью';
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)) v.email = 'Введите корректный e-mail';
+    if (form.phone && !/^\+?[0-9\s()-]{7,20}$/.test(form.phone)) v.phone = 'Телефон в формате +375291234567';
+    if (form.password.length < 8 || !/[A-Za-zА-Яа-я]/.test(form.password) || !/\d/.test(form.password)) {
+      v.password = 'Не менее 8 символов, буква и цифра';
+    }
+    if (form.confirm !== form.password) v.confirm = 'Пароли не совпадают';
+    return v;
+  };
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    const v = validate();
+    setErrors(v);
+    if (Object.keys(v).length) return;
+    setBusy(true);
+    try {
+      await register({
+        email: form.email.trim(),
+        password: form.password,
+        fullName: form.fullName.trim(),
+        phone: form.phone.trim() || undefined,
+      });
+      navigate('/cabinet/memberships', { replace: true });
+    } catch (err) {
+      const fe = fieldErrors(err);
+      if (Object.keys(fe).length) setErrors(fe);
+      else setError(errorText(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="auth-card">
+      <h1>Регистрация</h1>
+      <p className="muted">Создайте аккаунт клиента, чтобы записываться на тренировки и покупать абонементы.</p>
+      <form className="form" onSubmit={submit} noValidate>
+        <Field label="ФИО" error={errors.fullName}>
+          <input name="fullName" autoComplete="name" value={form.fullName} onChange={set('fullName')} />
+        </Field>
+        <Field label="E-mail" error={errors.email}>
+          <input type="email" name="email" autoComplete="email" value={form.email} onChange={set('email')} />
+        </Field>
+        <Field label="Телефон (необязательно)" error={errors.phone}>
+          <input type="tel" name="phone" autoComplete="tel" value={form.phone} onChange={set('phone')} placeholder="+375291234567" />
+        </Field>
+        <Field label="Пароль" error={errors.password} hint="Не менее 8 символов, буква и цифра">
+          <input type="password" name="password" autoComplete="new-password" value={form.password} onChange={set('password')} />
+        </Field>
+        <Field label="Повторите пароль" error={errors.confirm}>
+          <input type="password" name="confirm" autoComplete="new-password" value={form.confirm} onChange={set('confirm')} />
+        </Field>
+        {error && <div className="alert alert-error" role="alert">{error}</div>}
+        <button className="btn btn-primary btn-block" type="submit" disabled={busy}>
+          {busy ? 'Создаём аккаунт...' : 'Зарегистрироваться'}
+        </button>
+      </form>
+      <p className="muted small">
+        Уже есть аккаунт? <Link to="/login">Войти</Link>
+      </p>
+    </div>
+  );
+}
