@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Восстановление БД Bison Fitness из дампа, созданного backup.sh.
-# Использование: scripts/restore.sh путь/к/файлу.dump
-# Текущая БД удаляется и создаётся заново (api на время восстановления останавливается),
-# затем pg_restore загружает дамп, и число записей по ключевым таблицам сравнивается
-# со значениями из файла .counts, сохранённого при копировании.
+# Restores the Bison Fitness DB from a dump created by backup.sh.
+# Usage: scripts/restore.sh path/to/file.dump
+# The current DB is dropped and recreated (api is stopped during the restore),
+# then pg_restore loads the dump, and the record counts for key tables are compared
+# with the values from the .counts file saved at copy time.
 set -euo pipefail
 # shellcheck source=lib.sh
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"

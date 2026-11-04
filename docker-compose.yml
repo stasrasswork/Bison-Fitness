@@ -1,6 +1,6 @@
 name: bison-fitness
 
-# Значения по умолчанию (${VAR:-default}) пригодны только для демо. Для реального развёртывания задайте .env.
+# Default values (${VAR:-default}) are for demo use only. For a real deployment, set up .env.
 services:
   postgres:
     image: postgres:16-alpine

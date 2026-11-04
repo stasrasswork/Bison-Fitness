@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Резервная копия БД Bison Fitness: pg_dump -Fc (custom-формат) через docker compose exec.
-# Использование: scripts/backup.sh [путь/к/файлу.dump]
-# Рядом с дампом сохраняется файл .counts с числом записей по ключевым таблицам (для проверки при восстановлении).
+# Backup of the Bison Fitness DB: pg_dump -Fc (custom format) via docker compose exec.
+# Usage: scripts/backup.sh [path/to/file.dump]
+# A .counts file with the record count per key table is saved next to the dump (for verification on restore).
 set -euo pipefail
 # shellcheck source=lib.sh
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"

@@ -1,108 +1,108 @@
 # Bison Fitness
 
-Веб-приложение для сети фитнес-клубов Bison Fitness. Курсовой проект по дисциплине «Системы управления базами данных».
+Web application for the Bison Fitness chain of fitness clubs. Course project for the discipline «Database Management Systems».
 
-Возможности:
+Features:
 
-- расписание групповых и персональных тренировок, запись клиентов (включая последнее свободное место, с защитой от гонки);
-- абонементы: покупка, продление, отмена, заморозка;
-- учёт посещаемости и платежей (с возвратом);
-- справочники: услуги, залы, типы тренировок, тренеры, пользователи, настройки клуба;
-- аналитика для руководителя: загрузка залов и тренеров, отток клиентов, продажи, посещаемость; каждый отчёт экспортируется в CSV;
-- личные кабинеты клиента и тренера.
+- class and personal training schedule, client bookings (including the last free spot, with protection against race conditions);
+- memberships: purchase, renewal, cancellation, freezing;
+- attendance and payment tracking (with refunds);
+- reference data: services, rooms, workout types, trainers, users, club settings;
+- analytics for the manager: room and trainer load, client churn, sales, attendance; each report can be exported to CSV;
+- personal cabinets for clients and trainers.
 
-## Стек
+## Stack
 
-- **Frontend** (`web/`): React 19, Vite, React Router, TanStack Query. В контейнере статику раздаёт Nginx, который проксирует `/api/` на backend.
-- **Backend** (`api/`): Node.js 22, Express 5, TypeScript, zod (валидация), JWT (access и refresh-токены в cookie), bcrypt, node-cron (фоновые задачи), Swagger UI, helmet, express-rate-limit.
-- **БД**: PostgreSQL 16. Схема описана в Prisma (`api/prisma/schema.prisma`), но бизнес-ограничения, индексы, представления, триггеры и функции задаются SQL-миграциями в `api/prisma/migrations/`. Аналитика выполняется через `$queryRaw`.
-- **Кэш**: Redis 7 (расписание и дашборды). Если Redis недоступен, API продолжает работать, читая данные из БД.
-- **Инфраструктура**: Docker Compose (`postgres`, `redis`, `api`, `web`), тесты Vitest и Supertest.
+- **Frontend** (`web/`): React 19, Vite, React Router, TanStack Query. In the container, static files are served by Nginx, which proxies `/api/` to the backend.
+- **Backend** (`api/`): Node.js 22, Express 5, TypeScript, zod (validation), JWT (access and refresh tokens in cookies), bcrypt, node-cron (background jobs), Swagger UI, helmet, express-rate-limit.
+- **DB**: PostgreSQL 16. The schema is described in Prisma (`api/prisma/schema.prisma`), but business constraints, indexes, views, triggers and functions are defined by SQL migrations in `api/prisma/migrations/`. Analytics runs via `$queryRaw`.
+- **Cache**: Redis 7 (schedule and dashboards). If Redis is unavailable, the API keeps working by reading data from the DB.
+- **Infrastructure**: Docker Compose (`postgres`, `redis`, `api`, `web`), Vitest and Supertest tests.
 
-## Требования
+## Requirements
 
-- Docker с Compose v2 (Docker Desktop 4.x или Docker Engine 24+).
-- Свободный порт 80 или другой, заданный через `WEB_PORT`.
-- Для запуска без Docker: Node.js 22 и npm.
+- Docker with Compose v2 (Docker Desktop 4.x or Docker Engine 24+).
+- A free port 80, or another port set via `WEB_PORT`.
+- To run without Docker: Node.js 22 and npm.
 
-## Быстрый старт
+## Quick start
 
 ```bash
-cp .env.example .env        # необязательно: без .env используются демо-значения
+cp .env.example .env        # optional: without .env, demo values are used
 docker compose up --build
 ```
 
-При первом запуске:
+On first start:
 
-1. собираются образы `api` и `web`;
-2. контейнер `api` применяет миграции (`prisma migrate deploy`);
-3. при `SEED=true` (по умолчанию) загружаются демо-данные. Повторный запуск ничего не дублирует.
+1. the `api` and `web` images are built;
+2. the `api` container applies migrations (`prisma migrate deploy`);
+3. with `SEED=true` (default), demo data is loaded. Repeated runs do not duplicate anything.
 
-После запуска:
+After startup:
 
-- приложение: http://localhost (или http://localhost:`WEB_PORT`);
-- Swagger UI: http://localhost/api/docs, спецификация OpenAPI: http://localhost/api/openapi.json;
-- проверка состояния: http://localhost/api/health (возвращает статус БД и Redis).
+- application: http://localhost (or http://localhost:`WEB_PORT`);
+- Swagger UI: http://localhost/api/docs, OpenAPI spec: http://localhost/api/openapi.json;
+- health check: http://localhost/api/health (returns the DB and Redis status).
 
-## Демо-аккаунты
+## Demo accounts
 
-Пароль у всех: `Demo123!`
+Password for all: `Demo123!`
 
-| Роль | Логин |
+| Role | Login |
 |---|---|
-| Администратор | `admin@bison.fit` |
-| Руководитель | `manager@bison.fit` |
-| Тренер | `trainer1@bison.fit` … `trainer7@bison.fit` |
-| Клиент | `client01@bison.fit` … `client40@bison.fit` |
+| Administrator | `admin@bison.fit` |
+| Manager | `manager@bison.fit` |
+| Trainer | `trainer1@bison.fit` … `trainer7@bison.fit` |
+| Client | `client01@bison.fit` … `client40@bison.fit` |
 
-В демо-данных часть клиентов намеренно «в оттоке» (нет посещений 30+ дней при действующем абонементе), а у некоторых занятий остаётся одно свободное место.
+In the demo data, some clients are intentionally "churning" (no visits for 30+ days while having an active membership), and some classes have one free spot left.
 
-## Порты
+## Ports
 
-| Сервис | Контейнер | Порт на хосте |
+| Service | Container | Host port |
 |---|---|---|
 | web (Nginx) | `bison-fitness-web` | 80 (`WEB_PORT`) |
-| api | `bison-fitness-api` | не публикуется, доступен через Nginx по `/api/` |
-| postgres | `bison-fitness-postgres` | не публикуется |
-| redis | `bison-fitness-redis` | не публикуется |
+| api | `bison-fitness-api` | not published, available through Nginx at `/api/` |
+| postgres | `bison-fitness-postgres` | not published |
+| redis | `bison-fitness-redis` | not published |
 
-## Управление стеком
+## Managing the stack
 
 ```bash
-docker compose up --build -d     # запуск в фоне
-docker compose ps                # состояние и healthcheck
-docker compose logs -f api       # журнал backend
-docker compose stop              # остановка, данные сохраняются в томах
-docker compose down              # удалить контейнеры, данные сохраняются
-docker compose down -v           # полный сброс: удалить контейнеры и тома (БД и Redis)
+docker compose up --build -d     # start in the background
+docker compose ps                # state and healthcheck
+docker compose logs -f api       # backend log
+docker compose stop              # stop; data is kept in volumes
+docker compose down              # remove containers; data is kept
+docker compose down -v           # full reset: remove containers and volumes (DB and Redis)
 ```
 
-После `docker compose down -v` следующий `up --build` создаёт БД заново и снова загружает демо-данные.
+After `docker compose down -v`, the next `up --build` creates the DB again and loads the demo data again.
 
-## Переменные окружения
+## Environment variables
 
-Переменные задаются в `.env` в корне (образец: `.env.example`). Значения по умолчанию в `docker-compose.yml` пригодны только для демо. Для реального развёртывания замените пароль БД и JWT-секреты (`openssl rand -hex 32`).
+Variables are set in `.env` in the root (sample: `.env.example`). Default values in `docker-compose.yml` are suitable for demo use only. For a real deployment, replace the DB password and the JWT secrets (`openssl rand -hex 32`).
 
-| Переменная | По умолчанию | Назначение |
+| Variable | Default | Purpose |
 |---|---|---|
-| `WEB_PORT` | `80` | порт web на хосте |
-| `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` | `bison`, `bison_demo_password`, `bison_fitness` | доступ к БД |
-| `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET` | демо-значения | секреты JWT, не короче 32 символов |
-| `JWT_ACCESS_TTL`, `JWT_REFRESH_TTL` | `15m`, `7d` | время жизни токенов |
-| `CORS_ORIGIN` | `http://localhost` | адрес сайта для CORS |
-| `BCRYPT_ROUNDS` | `10` | стоимость хеширования паролей |
-| `RATE_LIMIT_LOGIN_MAX`, `RATE_LIMIT_LOGIN_WINDOW_MIN` | `10`, `15` | ограничение попыток входа |
-| `CRON_ENABLED` | `true` | фоновые задачи (истечение абонементов, завершение заморозок) |
-| `LOG_LEVEL` | `info` | уровень логов |
-| `SEED` | `true` | загружать демо-данные при старте |
+| `WEB_PORT` | `80` | web port on the host |
+| `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` | `bison`, `bison_demo_password`, `bison_fitness` | DB access |
+| `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET` | demo values | JWT secrets, at least 32 characters |
+| `JWT_ACCESS_TTL`, `JWT_REFRESH_TTL` | `15m`, `7d` | token lifetime |
+| `CORS_ORIGIN` | `http://localhost` | site address for CORS |
+| `BCRYPT_ROUNDS` | `10` | password hashing cost |
+| `RATE_LIMIT_LOGIN_MAX`, `RATE_LIMIT_LOGIN_WINDOW_MIN` | `10`, `15` | login attempt limit |
+| `CRON_ENABLED` | `true` | background jobs (subscription expiry, completion of freezes) |
+| `LOG_LEVEL` | `info` | log level |
+| `SEED` | `true` | load demo data on startup |
 
-Дополнительно, которых нет в `docker-compose.yml` и `.env.example`:
+Additionally, variables that are not in `docker-compose.yml` and `.env.example`:
 
-- `COOKIE_SECURE` (читается в `api/src/config/env.ts`, по умолчанию выключен). Cookie refresh-токена без флага Secure передаётся по HTTP, поэтому для боевого развёртывания нужен HTTPS и включение этого флага. Чтобы задать его в контейнере, добавьте переменную в секцию `api.environment` в `docker-compose.yml`.
+- `COOKIE_SECURE` (read in `api/src/config/env.ts`, disabled by default). A refresh-token cookie without the Secure flag is sent over HTTP, so a production deployment needs HTTPS and this flag enabled. To set it in the container, add the variable to the `api.environment` section of `docker-compose.yml`.
 
-## Тесты
+## Tests
 
-Интеграционные тесты работают на реальных PostgreSQL и Redis. По умолчанию они ожидают PostgreSQL на порту 5433 и Redis на порту 6380 (см. `api/.env.example`).
+Integration tests run against real PostgreSQL and Redis. By default they expect PostgreSQL on port 5433 and Redis on port 6380 (see `api/.env.example`).
 
 ```bash
 docker run -d --name bison-test-pg -e POSTGRES_USER=bison -e POSTGRES_PASSWORD=bison -e POSTGRES_DB=bison_fitness -p 5433:5432 postgres:16-alpine
@@ -111,54 +111,54 @@ docker run -d --name bison-test-redis -p 6380:6379 redis:7-alpine
 cd api
 cp .env.example .env
 npm ci
-npm test       # Vitest: 96 тестов (бизнес-правила, API по ролям, гонки, БД, кэш, безопасность)
-npm run lint   # проверка типов (tsc по tsconfig.check.json)
+npm test       # Vitest: 96 tests (business rules, API by role, races, DB, cache, security)
+npm run lint   # type check (tsc with tsconfig.check.json)
 ```
 
-Сквозные UI-сценарии (Playwright) запускаются против работающего стека:
+End-to-end UI scenarios (Playwright) run against a running stack:
 
 ```bash
 docker compose up -d
 cd web
-npm run e2e    # node e2e/run.mjs; зависимости e2e ставятся отдельно: cd e2e && npm ci
+npm run e2e    # node e2e/run.mjs; e2e dependencies are installed separately: cd e2e && npm ci
 ```
 
-Переменные для e2e: `BASE_URL` (по умолчанию `http://localhost:5173`), `API_URL` (`http://localhost:3000/api`), `DOCS_DIR` (куда сохранять скриншоты, по умолчанию `../../../bison-fitness-aux/docs`). Для работы с контейнерами по умолчанию укажите `BASE_URL=http://localhost` и `API_URL=http://localhost/api`, а `DOCS_DIR` задайте явно.
+Variables for e2e: `BASE_URL` (default `http://localhost:5173`), `API_URL` (`http://localhost:3000/api`), `DOCS_DIR` (where to save screenshots, default `../../../bison-fitness-aux/docs`). To work with the containers, set `BASE_URL=http://localhost` and `API_URL=http://localhost/api`, and set `DOCS_DIR` explicitly.
 
-## Резервное копирование и восстановление
+## Backup and restore
 
 ```bash
-scripts/backup.sh                          # pg_dump -Fc в backups/bison_fitness_<дата>.dump и файл .counts (число записей по таблицам)
-scripts/restore.sh backups/<файл>.dump     # пересоздаёт БД, выполняет pg_restore и сверяет число записей
+scripts/backup.sh                          # pg_dump -Fc into backups/bison_fitness_<date>.dump and a .counts file (record count per table)
+scripts/restore.sh backups/<file>.dump     # recreates the DB, runs pg_restore and checks the record counts
 ```
 
-Скрипты работают через `docker compose exec`, поэтому стек должен быть запущен. `restore.sh` на время восстановления останавливает `api`, после сверки запускает его снова. Код возврата: 0 при совпадении чисел записей, 1 при расхождении.
+The scripts work via `docker compose exec`, so the stack must be running. `restore.sh` stops `api` for the duration of the restore and starts it again after the check. Exit code: 0 if the record counts match, 1 if they differ.
 
-Перезаполнить демо-данные без пересоздания БД: `docker compose exec api node_modules/.bin/tsx prisma/seed.ts --reset` (или `SEED_RESET=1`).
+To refill the demo data without recreating the DB: `docker compose exec api node_modules/.bin/tsx prisma/seed.ts --reset` (or `SEED_RESET=1`).
 
-## Демо-режим
+## Demo mode
 
-- Оплата демонстрационная: данные карт не запрашиваются и не хранятся. Результат (успех или отказ) задаётся в запросе, платёж сохраняется со статусом `PAID` или `FAILED`.
-- Уведомления (e-mail, SMS, push) не отправляются.
-- Часовой пояс клуба: `Europe/Minsk`. Даты демо-данных считаются от дня запуска seed.
+- Payment is a demo: card data is not requested or stored. The result (success or failure) is set in the request, and the payment is saved with status `PAID` or `FAILED`.
+- Notifications (e-mail, SMS, push) are not sent.
+- Club time zone: `Europe/Minsk`. Demo data dates are calculated from the day the seed runs.
 
-## Структура репозитория
+## Repository structure
 
 ```
-docker-compose.yml   сервисы postgres, redis, api, web
-.env.example         переменные для docker compose
+docker-compose.yml   services postgres, redis, api, web
+.env.example         variables for docker compose
 api/                 backend
   src/               app, server; controllers, services, repositories, routes, middleware, cache, jobs, config, docs (OpenAPI), utils
-  prisma/            schema.prisma, SQL-миграции (migrations/), seed.ts
+  prisma/            schema.prisma, SQL migrations (migrations/), seed.ts
   tests/             Vitest: api, rules, security, race, db, cache, unit
-  scripts/           bench-cache.ts (замер кэша), explain.ts (EXPLAIN для аналитических запросов)
-  docker-entrypoint.sh  миграции, seed (при SEED=true), запуск сервера
+  scripts/           bench-cache.ts (cache benchmark), explain.ts (EXPLAIN for analytical queries)
+  docker-entrypoint.sh  migrations, seed (when SEED=true), server start
   Dockerfile
 web/                 frontend
-  src/               pages, components, api (клиент и типы), auth, styles
-  e2e/               Playwright-сценарии
+  src/               pages, components, api (client and types), auth, styles
+  e2e/               Playwright scenarios
   public/            favicon
-  nginx.conf         раздача статики и прокси /api/
+  nginx.conf         static file serving and the /api/ proxy
   Dockerfile
-scripts/             backup.sh, restore.sh, lib.sh (общие функции)
+scripts/             backup.sh, restore.sh, lib.sh (shared functions)
 ```
