@@ -4,7 +4,7 @@ import { env, ttlToSeconds } from '../config/env.js';
 import { authService } from '../services/authService.js';
 import { parse } from '../middleware/validate.js';
 
-export const REFRESH_COOKIE = 'bf_refresh';
+const REFRESH_COOKIE = 'bf_refresh';
 
 const password = z
   .string()

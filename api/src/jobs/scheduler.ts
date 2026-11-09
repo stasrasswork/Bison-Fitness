@@ -14,8 +14,8 @@ export async function expireMembershipsJob(): Promise<{ completedFreezes: number
 }
 
 export async function warmScheduleCache(): Promise<number> {
-  const monday = minskDateOf(new Date());
-  const anchors = [monday, addDays(monday, 7)];
+  const today = minskDateOf(new Date());
+  const anchors = [today, addDays(today, 7)];
   let warmed = 0;
   for (const anchor of anchors) {
     const result = await workoutService.schedule({ week: anchor.toISOString().slice(0, 10) });

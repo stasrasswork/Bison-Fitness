@@ -9,7 +9,7 @@ import { invalidateAfterScheduleChange, invalidateDashboards } from '../cache/in
 import { toPaymentDto, paymentInclude } from './paymentService.js';
 import type { AuthUser } from '../types.js';
 
-export interface PayInput {
+interface PayInput {
   method: PaymentMethod;
   amount?: number;
   simulate?: 'success' | 'fail';

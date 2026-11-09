@@ -8,8 +8,6 @@ export interface User {
   phone: string | null;
   isActive: boolean;
   createdAt: string;
-  clientId: number | null;
-  trainerId: number | null;
 }
 
 export interface Page<T> {
@@ -38,7 +36,7 @@ export interface Workout {
   room: { id: number; name: string };
   trainer: { id: number; fullName: string; specialization: string };
 }
-export type MembershipStatus = 'ACTIVE' | 'FROZEN' | 'EXPIRED' | 'CANCELLED';
+type MembershipStatus = 'ACTIVE' | 'FROZEN' | 'EXPIRED' | 'CANCELLED';
 export interface Freeze {
   id: number; clientMembershipId: number; startDate: string; endDate: string; days: number;
   status: 'ACTIVE' | 'COMPLETED' | 'CANCELLED'; createdAt: string;
@@ -57,7 +55,7 @@ export interface Visit {
   id: number; clientId: number; workoutId: number; bookingId: number | null; clientMembershipId: number;
   visitedAt: string; status: 'ATTENDED' | 'MISSED'; workout?: Workout;
 }
-export type PaymentStatus = 'PENDING' | 'PAID' | 'FAILED' | 'REFUNDED';
+type PaymentStatus = 'PENDING' | 'PAID' | 'FAILED' | 'REFUNDED';
 export interface Payment {
   id: number; clientId: number; clientName?: string; clientMembershipId: number | null; amount: string;
   method: 'CARD_DEMO' | 'CASH' | 'TRANSFER'; status: PaymentStatus; purpose: 'PURCHASE' | 'RENEWAL';
@@ -69,7 +67,7 @@ export interface ClientRow {
   registeredAt: string; isActive: boolean; notes: string | null;
   activeMembership: { id: number; name: string; endDate: string; status: MembershipStatus } | null;
 }
-export interface RosterItem {
+interface RosterItem {
   bookingId: number; clientId: number; clientName: string; status: 'BOOKED' | 'CANCELLED';
   visit: { id: number; status: 'ATTENDED' | 'MISSED' } | null;
 }

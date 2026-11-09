@@ -11,7 +11,7 @@ export function weekLabelOf(instant: Date): string {
   return weekRange(minskDateOf(instant)).label;
 }
 
-export async function invalidateScheduleWeeks(instants: Array<Date | null | undefined>): Promise<void> {
+async function invalidateScheduleWeeks(instants: Array<Date | null | undefined>): Promise<void> {
   const labels = new Set<string>();
   for (const i of instants) if (i) labels.add(weekLabelOf(i));
   await Promise.all([...labels].map((l) => deleteByPattern(`schedule:week:${l}:*`)));

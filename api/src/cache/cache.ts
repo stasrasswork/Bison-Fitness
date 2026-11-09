@@ -21,7 +21,7 @@ export function withJitter(ttlSeconds: number): number {
 }
 
 
-export interface CachedResult<T> {
+interface CachedResult<T> {
   value: T;
   status: CacheStatus;
 }

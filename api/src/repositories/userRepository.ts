@@ -1,7 +1,7 @@
 import type { Prisma, Role } from '@prisma/client';
 import { prisma } from '../config/prisma.js';
 
-export const userInclude = { client: { select: { id: true } }, trainer: { select: { id: true } } } satisfies Prisma.UserInclude;
+const userInclude = { client: { select: { id: true } }, trainer: { select: { id: true } } } satisfies Prisma.UserInclude;
 export type UserWithProfiles = Prisma.UserGetPayload<{ include: typeof userInclude }>;
 
 export const userRepository = {

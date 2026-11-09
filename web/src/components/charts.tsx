@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { fmtNumber, WEEKDAYS_SHORT } from '../api/format';
 
-export function useWidth<T extends HTMLElement>(): [React.RefObject<T | null>, number] {
+function useWidth<T extends HTMLElement>(): [React.RefObject<T | null>, number] {
   const ref = useRef<T>(null);
   const [width, setWidth] = useState(640);
   useEffect(() => {
@@ -58,7 +58,7 @@ export function ChartFrame({ title, description, legend, children, table }: {
 
 const SEQ = ['#cde2fb', '#9ec5f4', '#6da7ec', '#3987e5', '#256abf', '#184f95', '#0d366b'];
 
-export function seqColor(pct: number): string {
+function seqColor(pct: number): string {
   const t = Math.max(0, Math.min(100, pct)) / 100;
   return SEQ[Math.min(SEQ.length - 1, Math.floor(t * SEQ.length))];
 }
@@ -131,7 +131,7 @@ export function Heatmap({ cells }: { cells: HeatCell[] }) {
 
 export interface BarItem { label: string; value: number; display: string; tip?: ReactNode }
 
-export function HBarChart({ items, max, color = 'var(--viz-1)' }: { items: BarItem[]; max?: number; color?: string }) {
+export function HBarChart({ items, max }: { items: BarItem[]; max?: number }) {
   const [ref, width] = useWidth<HTMLDivElement>();
   const [tip, setTip] = useState<TipState | null>(null);
   const stack = width < 480;
@@ -160,7 +160,7 @@ export function HBarChart({ items, max, color = 'var(--viz-1)' }: { items: BarIt
               <text x={0} y={y + 14} className="viz-label">
                 {!stack && it.label.length * 7 > labelW - 8 ? it.label.slice(0, Math.max(4, Math.floor((labelW - 16) / 7))) + '…' : it.label}
               </text>
-              <rect x={labelW} y={barY} width={w} height={rowH - (stack ? 28 : 12)} rx={4} fill={color} />
+              <rect x={labelW} y={barY} width={w} height={rowH - (stack ? 28 : 12)} rx={4} fill="var(--viz-1)" />
               <text x={labelW + w + 8} y={barY + (stack ? 11 : 13)} className="viz-value">{it.display}</text>
             </g>
           );
@@ -182,8 +182,8 @@ function niceMax(v: number): number {
   return step * p * 4;
 }
 
-export function ColumnChart({ categories, series, stacked, unit = '', formatValue = (n: number) => fmtNumber(n) }: {
-  categories: string[]; series: Series[]; stacked?: boolean; unit?: string; formatValue?: (n: number) => string;
+export function ColumnChart({ categories, series, stacked, unit = '' }: {
+  categories: string[]; series: Series[]; stacked?: boolean; unit?: string;
 }) {
   const [ref, width] = useWidth<HTMLDivElement>();
   const [tip, setTip] = useState<TipState | null>(null);
@@ -207,7 +207,7 @@ export function ColumnChart({ categories, series, stacked, unit = '', formatValu
         {[0, 0.25, 0.5, 0.75, 1].map((t) => (
           <g key={t}>
             <line x1={left} x2={width - 8} y1={y(yMax * t)} y2={y(yMax * t)} className="viz-grid" />
-            <text x={left - 8} y={y(yMax * t) + 4} textAnchor="end" className="viz-axis">{formatValue(yMax * t)}</text>
+            <text x={left - 8} y={y(yMax * t) + 4} textAnchor="end" className="viz-axis">{fmtNumber(yMax * t)}</text>
           </g>
         ))}
         {categories.map((c, i) => {
@@ -239,7 +239,7 @@ export function ColumnChart({ categories, series, stacked, unit = '', formatValu
                     content: (
                       <>
                         <strong>{c}</strong>
-                        {series.map((s) => <div key={s.name}><span className="swatch" style={{ background: s.color }} />{s.name}: {formatValue(s.values[i] ?? 0)}{unit}</div>)}
+                        {series.map((s) => <div key={s.name}><span className="swatch" style={{ background: s.color }} />{s.name}: {fmtNumber(s.values[i] ?? 0)}{unit}</div>)}
                       </>
                     ),
                   });
@@ -254,8 +254,8 @@ export function ColumnChart({ categories, series, stacked, unit = '', formatValu
   );
 }
 
-export function LineChart({ categories, values, name, color = 'var(--viz-1)', formatValue = (n: number) => fmtNumber(n, 1) + '%' }: {
-  categories: string[]; values: number[]; name: string; color?: string; formatValue?: (n: number) => string;
+export function LineChart({ categories, values, name }: {
+  categories: string[]; values: number[]; name: string;
 }) {
   const [ref, width] = useWidth<HTMLDivElement>();
   const [hover, setHover] = useState<number | null>(null);
@@ -283,9 +283,9 @@ export function LineChart({ categories, values, name, color = 'var(--viz-1)', fo
           </g>
         ))}
         {hover !== null && <line x1={x(hover)} x2={x(hover)} y1={top} y2={top + plotH} className="viz-cross" />}
-        <path d={path} fill="none" stroke={color} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
+        <path d={path} fill="none" stroke="var(--viz-1)" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
         {values.map((v, i) => (
-          <circle key={categories[i]} cx={x(i)} cy={y(v)} r={hover === i ? 6 : 4} fill={color} stroke="var(--surface-1)" strokeWidth={2} />
+          <circle key={categories[i]} cx={x(i)} cy={y(v)} r={hover === i ? 6 : 4} fill="var(--viz-1)" stroke="var(--surface-1)" strokeWidth={2} />
         ))}
         {categories.map((c, i) => i % every === 0 && <text key={c} x={x(i)} y={height - 8} textAnchor="middle" className="viz-axis">{c}</text>)}
         {categories.map((c, i) => (
@@ -303,7 +303,7 @@ export function LineChart({ categories, values, name, color = 'var(--viz-1)', fo
       {hover !== null && (
         <div className="viz-tip" role="status" style={{ left: x(hover), top: y(values[hover]), transform: x(hover) > width * 0.6 ? 'translate(calc(-100% - 12px), -50%)' : 'translate(12px, -50%)' }}>
           <strong>{categories[hover]}</strong>
-          <div><span className="swatch" style={{ background: color }} />{name}: {formatValue(values[hover])}</div>
+          <div><span className="swatch" style={{ background: 'var(--viz-1)' }} />{name}: {fmtNumber(values[hover], 1)}%</div>
         </div>
       )}
     </div>

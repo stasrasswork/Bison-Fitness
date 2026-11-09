@@ -2,7 +2,7 @@ import type { Prisma, MembershipStatus } from '@prisma/client';
 import { prisma } from '../config/prisma.js';
 import type { Db } from './db.js';
 
-export const clientMembershipInclude = {
+const clientMembershipInclude = {
   membership: { include: { services: { include: { service: { select: { id: true, name: true } } } } } },
   freezes: { where: { status: 'ACTIVE' as const }, take: 1 },
 } satisfies Prisma.ClientMembershipInclude;

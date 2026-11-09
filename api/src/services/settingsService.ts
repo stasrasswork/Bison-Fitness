@@ -2,7 +2,7 @@ import { prisma } from '../config/prisma.js';
 import { notFound, unprocessable } from '../errors.js';
 import type { Db } from '../repositories/db.js';
 
-export const SETTING_DEFAULTS = {
+const SETTING_DEFAULTS = {
   freeze_max_days: 30,
   freeze_max_per_year: 2,
   cancel_min_hours: 2,

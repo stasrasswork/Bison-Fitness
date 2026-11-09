@@ -120,7 +120,7 @@ async function send(path: string, opts: RequestOptions): Promise<Response> {
   return res;
 }
 
-export async function request<T>(path: string, opts: RequestOptions = {}): Promise<T> {
+async function request<T>(path: string, opts: RequestOptions = {}): Promise<T> {
   const res = await send(path, opts);
   if (!res.ok) throw await parseError(res);
   if (res.status === 204) return undefined as T;

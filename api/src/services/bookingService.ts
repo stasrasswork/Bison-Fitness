@@ -68,7 +68,7 @@ async function toBookingDtos(rows: BookingRow[], showClient: boolean) {
   });
 }
 
-export interface BookInput {
+interface BookInput {
   actor: AuthUser;
   workoutId: number;
   clientId?: number;

@@ -8,7 +8,7 @@ const need = <T>(row: T | null, what: string): T => {
   return row;
 };
 
-export const toWorkoutTypeDto = (t: { id: number; serviceId: number; name: string; description: string | null; isPersonal: boolean; service: { name: string } }) => ({
+const toWorkoutTypeDto = (t: { id: number; serviceId: number; name: string; description: string | null; isPersonal: boolean; service: { name: string } }) => ({
   id: t.id,
   serviceId: t.serviceId,
   serviceName: t.service.name,
@@ -17,7 +17,7 @@ export const toWorkoutTypeDto = (t: { id: number; serviceId: number; name: strin
   isPersonal: t.isPersonal,
 });
 
-export const toTrainerDto = (t: TrainerRow, includePrivate: boolean) => ({
+const toTrainerDto = (t: TrainerRow, includePrivate: boolean) => ({
   id: t.id,
   userId: t.userId,
   fullName: t.user.fullName,
@@ -27,7 +27,7 @@ export const toTrainerDto = (t: TrainerRow, includePrivate: boolean) => ({
   isActive: t.isActive,
 });
 
-export const toMembershipDto = (m: MembershipRow) => ({
+const toMembershipDto = (m: MembershipRow) => ({
   id: m.id,
   name: m.name,
   description: m.description,

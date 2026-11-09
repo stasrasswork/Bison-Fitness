@@ -63,7 +63,7 @@ export function FreezeForm({ cm, onDone, onClose, create }: {
   );
 }
 
-export function FreezeHistory({ cmId }: { cmId: number }) {
+function FreezeHistory({ cmId }: { cmId: number }) {
   const q = useQuery({ queryKey: ['freezes', cmId], queryFn: () => api.get<Freeze[]>('/client-memberships/' + cmId + '/freezes') });
   return (
     <QueryState q={q} isEmpty={(d) => d.length === 0} empty={<p className="muted small">Заморозок не было.</p>}>

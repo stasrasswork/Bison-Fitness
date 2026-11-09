@@ -7,7 +7,7 @@ export const paginationSchema = z.object({
 
 export const orderSchema = z.enum(['asc', 'desc']).default('asc');
 
-export interface PageMeta {
+interface PageMeta {
   page: number;
   pageSize: number;
   total: number;

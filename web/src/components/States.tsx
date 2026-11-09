@@ -15,7 +15,7 @@ export function errorText(error: unknown): string {
   return 'Произошла непредвиденная ошибка';
 }
 
-export function ErrorBox({ error, onRetry }: { error: unknown; onRetry?: () => void }) {
+function ErrorBox({ error, onRetry }: { error: unknown; onRetry?: () => void }) {
   return (
     <div className="state state-error" role="alert">
       <strong>Не удалось загрузить данные</strong>

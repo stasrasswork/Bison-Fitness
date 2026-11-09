@@ -13,7 +13,7 @@ export const toFreezeDto = (f: { id: number; clientMembershipId: number; startDa
   createdAt: f.createdAt,
 });
 
-export function toClientMembershipDto(row: ClientMembershipRow, activeBookings: number) {
+function toClientMembershipDto(row: ClientMembershipRow, activeBookings: number) {
   const total = row.membership.visitsTotal;
   return {
     id: row.id,

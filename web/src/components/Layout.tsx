@@ -131,7 +131,7 @@ export function Layout() {
   );
 }
 
-export function SubNav({ items }: { items: NavItem[] }) {
+function SubNav({ items }: { items: NavItem[] }) {
   return (
     <nav className="subnav" aria-label="Разделы">
       {items.map((i) => (

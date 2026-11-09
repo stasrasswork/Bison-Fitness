@@ -25,7 +25,7 @@ export const toPaymentDto = (p: PaymentRow) => ({
 const SORT_FIELDS = { createdAt: 'createdAt', amount: 'amount', paidAt: 'paidAt' } as const;
 export type PaymentSort = keyof typeof SORT_FIELDS;
 
-export interface PaymentFilter {
+interface PaymentFilter {
   clientId?: number;
   status?: PaymentStatus;
   method?: PaymentMethod;

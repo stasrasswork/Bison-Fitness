@@ -102,7 +102,7 @@ export function buildOpenApi(): Record<string, unknown> {
     info: {
       title: 'Bison Fitness API',
       version: '1.0.0',
-      description: 'REST API автоматизированной информационной системы фитнес-клуба Bison Fitness. Подробный контракт: docs/api.md.',
+      description: 'REST API автоматизированной информационной системы фитнес-клуба Bison Fitness.',
     },
     servers: [{ url: '/api' }],
     components: {

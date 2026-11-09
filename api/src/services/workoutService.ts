@@ -7,7 +7,7 @@ import { invalidateAfterScheduleChange, scheduleKey } from '../cache/invalidatio
 import { DAY_MS, addDays, minskDayStart, minskDateOf, parseDateOnly, weekRange } from '../utils/dates.js';
 import type { AuthUser } from '../types.js';
 
-export interface ScheduleQuery {
+interface ScheduleQuery {
   week?: string;
   date?: string;
   from?: Date;
@@ -19,7 +19,7 @@ export interface ScheduleQuery {
   status?: 'SCHEDULED' | 'CANCELLED' | 'COMPLETED';
 }
 
-export interface ScheduleResult {
+interface ScheduleResult {
   items: WorkoutDto[];
   meta: { from: string; to: string; week: string | null; cached: boolean };
   cache: CacheStatus;
@@ -27,7 +27,7 @@ export interface ScheduleResult {
 
 const MAX_RANGE_DAYS = 92;
 
-export interface WorkoutInput {
+interface WorkoutInput {
   typeId: number;
   roomId: number;
   trainerId: number;

@@ -48,7 +48,7 @@ export function verifyAccessToken(token: string): AuthUser {
   }
 }
 
-export interface RefreshClaims {
+interface RefreshClaims {
   userId: number;
   jti: string;
   expiresAt: number;

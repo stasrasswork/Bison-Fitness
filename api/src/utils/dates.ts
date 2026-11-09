@@ -1,5 +1,5 @@
 export const DAY_MS = 86_400_000;
-export const MINSK_OFFSET_MS = 3 * 3_600_000;
+const MINSK_OFFSET_MS = 3 * 3_600_000;
 
 export function todayUtc(now: Date = new Date()): Date {
   return new Date(Math.floor(now.getTime() / DAY_MS) * DAY_MS);
@@ -33,7 +33,7 @@ export function minskDateOf(instant: Date): Date {
 }
 
 /** Monday of the week (UTC midnight of the calendar date) containing the date. */
-export function weekMonday(dateOnly: Date): Date {
+function weekMonday(dateOnly: Date): Date {
   const dow = (dateOnly.getUTCDay() + 6) % 7;
   return addDays(dateOnly, -dow);
 }

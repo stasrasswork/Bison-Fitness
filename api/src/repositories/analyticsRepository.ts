@@ -1,7 +1,7 @@
 import { Prisma } from '@prisma/client';
 import { prisma } from '../config/prisma.js';
 
-export const TRAINER_SORT = {
+const TRAINER_SORT = {
   workoutsCount: Prisma.raw('workouts_count'),
   hours: Prisma.raw('hours'),
   avgFillPct: Prisma.raw('avg_fill_pct'),
@@ -10,7 +10,7 @@ export const TRAINER_SORT = {
 } as const;
 export type TrainerSort = keyof typeof TRAINER_SORT;
 
-export const CHURN_SORT = {
+const CHURN_SORT = {
   daysSinceVisit: Prisma.raw('cc.days_since_visit'),
   fullName: Prisma.raw('u.full_name'),
   lastMembershipEnd: Prisma.raw('cc.last_membership_end'),
@@ -23,12 +23,12 @@ export type GroupUnit = (typeof GROUP_UNITS)[number];
 
 const direction = (order: 'asc' | 'desc') => (order === 'desc' ? Prisma.raw('DESC') : Prisma.raw('ASC'));
 
-export interface Period {
+interface Period {
   fromInstant: Date;
   toInstant: Date;
 }
 
-export interface HallCellRow {
+interface HallCellRow {
   room_id: number;
   day: string;
   hour: number;
