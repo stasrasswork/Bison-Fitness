@@ -74,6 +74,4 @@ export const workoutRepository = {
     ]);
     return { rows, total: count };
   },
-
-  findRaw: (id: number) => prisma.workout.findUnique({ where: { id }, include: { type: true, room: true } }),
 };

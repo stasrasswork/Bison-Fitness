@@ -45,14 +45,13 @@ interface Stats {
   total: number;
 }
 
-async function measure(base: string, s: Scenario, token: string, concurrency: number, beforeEach?: () => Promise<void>): Promise<Stats> {
+async function measure(base: string, s: Scenario, token: string, concurrency: number): Promise<Stats> {
   const times: number[] = [];
   let hits = 0;
   let next = 0;
   const worker = async (): Promise<void> => {
     while (next < N) {
       next += 1;
-      if (beforeEach) await beforeEach();
       const t0 = performance.now();
       const res = await fetch(base + s.path, { headers: s.auth ? { Authorization: `Bearer ${token}` } : {} });
       await res.arrayBuffer();

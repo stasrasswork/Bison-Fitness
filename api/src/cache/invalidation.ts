@@ -17,10 +17,6 @@ export async function invalidateScheduleWeeks(instants: Array<Date | null | unde
   await Promise.all([...labels].map((l) => deleteByPattern(`schedule:week:${l}:*`)));
 }
 
-export async function invalidateAllSchedule(): Promise<void> {
-  await deleteByPattern('schedule:week:*');
-}
-
 export async function invalidateDashboards(): Promise<void> {
   await deleteByPattern('dash:*');
 }

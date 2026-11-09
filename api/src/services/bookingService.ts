@@ -9,12 +9,12 @@ import { settingsService } from './settingsService.js';
 import { invalidateAfterScheduleChange } from '../cache/invalidation.js';
 import { minskDateOf } from '../utils/dates.js';
 import { pageResult } from '../utils/pagination.js';
+import { sleep } from '../utils/sleep.js';
 import type { AuthUser } from '../types.js';
 
 type BookingRow = Prisma.BookingGetPayload<{ include: typeof bookingInclude }>;
 
 const MAX_ATTEMPTS = 6;
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /** Runs a Serializable transaction, retrying on serialization conflicts. */
 export async function runSerializable<T>(fn: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T> {

@@ -95,7 +95,6 @@ export interface WorkoutFixture {
   id: number;
   roomId: number;
   trainerId: number;
-  trainerUserId: number;
   typeId: number;
   serviceId: number;
   startTime: Date;
@@ -108,16 +107,14 @@ export async function makeWorkout(opts: { startInHours?: number; durationMin?: n
   const type = opts.typeId ? await prisma.workoutType.findUniqueOrThrow({ where: { id: opts.typeId } }) : await prisma.workoutType.findFirstOrThrow({ where: { isPersonal: false } });
   const room = opts.roomId ? await prisma.room.findUniqueOrThrow({ where: { id: opts.roomId } }) : await prisma.room.create({ data: { name: `Зал ${uid()}`, capacity: Math.max(capacity, 1) } });
   let trainerId = opts.trainerId;
-  let trainerUserId = 0;
   if (!trainerId) {
     const t = await makeTrainer();
     trainerId = t.trainerId!;
-    trainerUserId = t.userId;
   }
   const start = new Date(Date.now() + (opts.startInHours ?? 48) * HOUR);
   const end = new Date(start.getTime() + (opts.durationMin ?? 60) * 60_000);
   const w = await prisma.workout.create({ data: { typeId: type.id, roomId: room.id, trainerId, startTime: start, endTime: end, capacity } });
-  return { id: w.id, roomId: room.id, trainerId, trainerUserId, typeId: type.id, serviceId: type.serviceId, startTime: start, endTime: end, capacity };
+  return { id: w.id, roomId: room.id, trainerId, typeId: type.id, serviceId: type.serviceId, startTime: start, endTime: end, capacity };
 }
 
 export interface MembershipOpts {

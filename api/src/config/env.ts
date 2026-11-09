@@ -22,7 +22,6 @@ const schema = z.object({
   COOKIE_SECURE: boolish,
   CRON_ENABLED: boolish,
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
-  SEED: boolish,
 });
 
 export type Env = z.infer<typeof schema>;

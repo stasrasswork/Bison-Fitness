@@ -44,10 +44,6 @@ export function getRedis(): Redis | null {
   return client;
 }
 
-export function isRedisConfigured(): boolean {
-  return client !== null;
-}
-
 export async function redisStatus(): Promise<'up' | 'down' | 'disabled'> {
   if (!client) return 'disabled';
   if (client.status !== 'ready') return 'down';

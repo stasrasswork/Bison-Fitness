@@ -27,7 +27,6 @@ export function createApp(): Express {
   });
   app.use(
     '/api/docs',
-    helmet({ contentSecurityPolicy: false }),
     swaggerUi.serve,
     swaggerUi.setup(spec, { customSiteTitle: 'Bison Fitness API' }),
   );

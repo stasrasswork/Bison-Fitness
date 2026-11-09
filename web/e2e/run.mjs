@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
+import { tmpdir } from 'node:os';
 
 const BASE = process.env.BASE_URL ?? 'http://localhost:5173';
 const API = process.env.API_URL ?? 'http://localhost:3000/api';
@@ -575,12 +576,12 @@ const newCtx = (viewport = DESKTOP) => browser.newContext({ viewport, locale: 'r
       } else await route.continue();
     });
     await page.getByRole('link', { name: 'Платежи' }).click();
-    await page.getByRole('heading', { name: 'История платежей' }).waitFor({ timeout: 8000 }).catch(async (e) => { await page.screenshot({ path: '/private/tmp/claude-501/fail.png' }); throw e; });
+    await page.getByRole('heading', { name: 'История платежей' }).waitFor({ timeout: 8000 }).catch(async (e) => { await page.screenshot({ path: path.join(tmpdir(), 'bison-e2e-fail.png') }); throw e; });
     await page.locator('.table').first().waitFor();
     assert.equal(await page.locator('.state-error').count(), 0);
     assert.equal(refreshCalls, 1);
     await page.reload();
-    await page.getByRole('heading', { name: 'История платежей' }).waitFor({ timeout: 8000 }).catch(async (e) => { await page.screenshot({ path: '/private/tmp/claude-501/fail2.png' }); throw e; });
+    await page.getByRole('heading', { name: 'История платежей' }).waitFor({ timeout: 8000 }).catch(async (e) => { await page.screenshot({ path: path.join(tmpdir(), 'bison-e2e-fail2.png') }); throw e; });
     await page.locator('.table').first().waitFor();
   });
   await ctx.close();

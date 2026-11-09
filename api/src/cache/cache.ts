@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { getRedis, reportRedisFailure } from './redis.js';
+import { sleep } from '../utils/sleep.js';
 
 export type CacheStatus = 'HIT' | 'MISS' | 'BYPASS';
 
@@ -19,7 +20,6 @@ export function withJitter(ttlSeconds: number): number {
   return Math.round(ttlSeconds * (1 + Math.random() * 0.1));
 }
 
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 export interface CachedResult<T> {
   value: T;

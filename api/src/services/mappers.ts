@@ -1,5 +1,4 @@
 import type { UserWithProfiles } from '../repositories/userRepository.js';
-import { toDateOnly, money } from '../utils/dates.js';
 
 export function toUserDto(u: UserWithProfiles) {
   return {
@@ -14,5 +13,3 @@ export function toUserDto(u: UserWithProfiles) {
     trainerId: u.trainer?.id ?? null,
   };
 }
-
-export { toDateOnly, money };

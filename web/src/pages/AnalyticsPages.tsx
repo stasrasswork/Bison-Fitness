@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { api, downloadFile } from '../api/client';
-import { addDaysIso, fmtDate, fmtMoney, fmtNumber, PAYMENT_METHOD, todayIso } from '../api/format';
+import { addDaysIso, fmtDate, fmtMoney, fmtNumber, PAYMENT_METHOD, todayIso, WEEKDAYS_SHORT } from '../api/format';
 import { DataTable } from '../components/DataTable';
 import { Empty, errorText, QueryState } from '../components/States';
 import { PageHeader } from '../components/ui';
@@ -122,7 +122,7 @@ export function HallLoadPage() {
                   rows={d.heatmap}
                   rowKey={(c) => c.weekday + ':' + c.hour}
                   columns={[
-                    { header: 'День', render: (c) => ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'][c.weekday - 1] },
+                    { header: 'День', render: (c) => WEEKDAYS_SHORT[c.weekday - 1] },
                     { header: 'Час', className: 'num', render: (c) => c.hour + ':00' },
                     { header: 'Занято мест', className: 'num', render: (c) => c.bookedSeats },
                     { header: 'Вместимость', className: 'num', render: (c) => c.totalCapacity },

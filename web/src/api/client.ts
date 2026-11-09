@@ -39,10 +39,6 @@ export function storeTokens(access: string | null, refresh: string | null): void
   }
 }
 
-export function hasAccessToken(): boolean {
-  return accessToken !== null;
-}
-
 async function parseError(res: Response): Promise<ApiError> {
   try {
     const body = await res.json();

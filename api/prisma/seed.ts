@@ -164,7 +164,6 @@ async function main() {
   // --- schedule: 6 weeks (-21..+21 days) full + archive (-90..-22 days) at half the density
   const busyTrainer = new Set<string>();
   const workoutRows: any[] = [];
-  const cancelledPick = new Set<number>();
   for (let off = -90; off <= 21; off++) {
     const dow = new Date(todayMs + off * DAY).getUTCDay(); // 0 - Sunday
     for (const room of ROOMS) {
@@ -190,7 +189,7 @@ async function main() {
   }
   // cancelled classes (no bookings): two in the past and two in the future
   for (const off of [-10, -5, 4, 9]) {
-    const cand = workoutRows.find((w, i) => !cancelledPick.has(i) && w.startTime.getTime() > todayMs + off * DAY + 12 * HOUR - TZ_SHIFT && w.typeId !== types['Персональная тренировка']);
+    const cand = workoutRows.find((w, i) => w.startTime.getTime() > todayMs + off * DAY + 12 * HOUR - TZ_SHIFT && w.typeId !== types['Персональная тренировка']);
     if (cand) cand.status = 'CANCELLED';
   }
   await prisma.workout.createMany({ data: workoutRows });

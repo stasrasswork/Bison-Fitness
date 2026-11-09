@@ -19,7 +19,6 @@ export interface FieldDef {
   hint?: string;
   min?: number;
   on?: 'create' | 'edit' | 'both';
-  disabledOnEdit?: boolean;
   minLength?: number;
 }
 
@@ -149,7 +148,7 @@ function CrudForm<T extends { id: number }>({ cfg, row, onClose, onSaved }: { cf
                 {f.type === 'textarea' ? (
                   <textarea rows={3} value={String(v ?? '')} onChange={(e) => set(e.target.value)} />
                 ) : f.type === 'select' ? (
-                  <select value={String(v ?? '')} disabled={isEdit && f.disabledOnEdit} onChange={(e) => set(e.target.value)}>
+                  <select value={String(v ?? '')} onChange={(e) => set(e.target.value)}>
                     {!f.required && <option value="">Не выбрано</option>}
                     {f.required && !v && <option value="">Выберите...</option>}
                     {(f.options ?? []).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
@@ -176,7 +175,7 @@ function CrudForm<T extends { id: number }>({ cfg, row, onClose, onSaved }: { cf
   );
 }
 
-export function CrudPage<T extends { id: number }>({ cfg, extra }: { cfg: CrudConfig<T>; extra?: ReactNode }) {
+export function CrudPage<T extends { id: number }>({ cfg }: { cfg: CrudConfig<T> }) {
   const qc = useQueryClient();
   const toast = useToast();
   const [editing, setEditing] = useState<T | null | undefined>(undefined);
@@ -249,7 +248,6 @@ export function CrudPage<T extends { id: number }>({ cfg, extra }: { cfg: CrudCo
         subtitle={cfg.subtitle}
         actions={<button type="button" className="btn btn-primary" onClick={() => setEditing(null)}>Добавить</button>}
       />
-      {extra}
       {(cfg.searchable || cfg.roleFilter) && (
         <section className="filters">
           {cfg.searchable && (

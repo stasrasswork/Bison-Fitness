@@ -1,10 +1,9 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import request from 'supertest';
-import { admin, api, bearer, closeRedis, flushRedis, makeClient, prisma, startRedis, uid, type TestUser } from './helpers.js';
+import { admin, api, baseType, bearer, closeRedis, flushRedis, makeClient, makeMembership, prisma, startRedis, uid, type TestUser } from './helpers.js';
 import { createApp } from '../src/app.js';
 import { env } from '../src/config/env.js';
 import { expireMembershipsJob } from '../src/jobs/scheduler.js';
-import { baseType, makeMembership } from './helpers.js';
 
 let adminU: TestUser;
 beforeAll(async () => {
