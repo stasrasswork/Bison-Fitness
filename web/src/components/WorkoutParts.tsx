@@ -90,8 +90,7 @@ export function WorkoutAction({ workout, bookings }: { workout: Workout; booking
       </Link>
     );
   }
-  if (user.role !== 'CLIENT') return null;
-  if (workout.status !== 'SCHEDULED') return null;
+  if (user.role !== 'CLIENT' || workout.status !== 'SCHEDULED') return null;
   if (mine) {
     return (
       <>

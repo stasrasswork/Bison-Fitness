@@ -9,6 +9,7 @@ import { env } from '../src/config/env.js';
 import { closeRedis, initRedis, redisStatus } from '../src/cache/redis.js';
 import { deleteByPattern } from '../src/cache/cache.js';
 import { signTokens } from '../src/services/tokenService.js';
+import { sleep } from '../src/utils/sleep.js';
 
 const N = Number(process.env.BENCH_N ?? 200);
 const CONCURRENCY = Number(process.env.BENCH_CONCURRENCY ?? 10);
@@ -128,8 +129,7 @@ async function main(): Promise<void> {
     for (const s of scenarios) before.set(s.name, await measure(base, s, token, concurrency));
 
     initRedis(env.REDIS_URL);
-    for (let i = 0; i < 50 && (await redisStatus()) !== 'up'; i += 1)
-      await new Promise((r) => setTimeout(r, 100));
+    for (let i = 0; i < 50 && (await redisStatus()) !== 'up'; i += 1) await sleep(100);
     if ((await redisStatus()) !== 'up') throw new Error('Redis недоступен для замера');
     await deleteByPattern('schedule:*');
     await deleteByPattern('dash:*');

@@ -7,6 +7,9 @@ const trainerInclude = {
 const membershipInclude = {
   services: { include: { service: { select: { id: true, name: true } } } },
 } satisfies Prisma.MembershipInclude;
+const workoutTypeInclude = {
+  service: { select: { name: true } },
+} satisfies Prisma.WorkoutTypeInclude;
 
 export type TrainerRow = Prisma.TrainerGetPayload<{ include: typeof trainerInclude }>;
 export type MembershipRow = Prisma.MembershipGetPayload<{ include: typeof membershipInclude }>;
@@ -39,22 +42,15 @@ export const catalogRepository = {
           ...(serviceId ? { serviceId } : {}),
           ...(all ? {} : { service: { isActive: true } }),
         },
-        include: { service: { select: { name: true } } },
+        include: workoutTypeInclude,
         orderBy: { name: 'asc' },
       }),
     get: (id: number) =>
-      prisma.workoutType.findUnique({
-        where: { id },
-        include: { service: { select: { name: true } } },
-      }),
+      prisma.workoutType.findUnique({ where: { id }, include: workoutTypeInclude }),
     create: (data: Prisma.WorkoutTypeUncheckedCreateInput) =>
-      prisma.workoutType.create({ data, include: { service: { select: { name: true } } } }),
+      prisma.workoutType.create({ data, include: workoutTypeInclude }),
     update: (id: number, data: Prisma.WorkoutTypeUncheckedUpdateInput) =>
-      prisma.workoutType.update({
-        where: { id },
-        data,
-        include: { service: { select: { name: true } } },
-      }),
+      prisma.workoutType.update({ where: { id }, data, include: workoutTypeInclude }),
     remove: (id: number) => prisma.workoutType.delete({ where: { id } }),
   },
   trainers: {
@@ -112,8 +108,11 @@ export const catalogRepository = {
         include: trainerInclude,
       }),
     removeWithUser: async (id: number) => {
-      const t = await prisma.trainer.findUniqueOrThrow({ where: { id }, select: { userId: true } });
-      await prisma.user.delete({ where: { id: t.userId } });
+      const trainer = await prisma.trainer.findUniqueOrThrow({
+        where: { id },
+        select: { userId: true },
+      });
+      await prisma.user.delete({ where: { id: trainer.userId } });
     },
   },
   memberships: {

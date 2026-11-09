@@ -215,15 +215,16 @@ export const workoutService = {
     const visitByClient = new Map(visits.map((v) => [v.clientId, v]));
     return {
       workout: toWorkoutDto(row),
-      items: bookings.map((b) => ({
-        bookingId: b.id,
-        clientId: b.clientId,
-        clientName: b.client.user.fullName,
-        status: b.status,
-        visit: visitByClient.has(b.clientId)
-          ? { id: visitByClient.get(b.clientId)!.id, status: visitByClient.get(b.clientId)!.status }
-          : null,
-      })),
+      items: bookings.map((b) => {
+        const visit = visitByClient.get(b.clientId);
+        return {
+          bookingId: b.id,
+          clientId: b.clientId,
+          clientName: b.client.user.fullName,
+          status: b.status,
+          visit: visit ? { id: visit.id, status: visit.status } : null,
+        };
+      }),
     };
   },
 

@@ -1,4 +1,4 @@
-import { Route, Routes } from 'react-router-dom';
+import { Navigate, Route, Routes } from 'react-router-dom';
 import { AnalyticsLayout, CabinetLayout, DictLayout, Layout } from './components/Layout';
 import { RequireRole } from './auth/RequireRole';
 import HomePage from './pages/HomePage';
@@ -35,7 +35,6 @@ import {
   SalesPage,
   AttendancePage,
 } from './pages/AnalyticsPages';
-import { Navigate } from 'react-router-dom';
 
 export default function App() {
   return (

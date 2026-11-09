@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { fmtNumber, WEEKDAYS_SHORT } from '../api/format';
 
-function useWidth<T extends HTMLElement>(): [React.RefObject<T | null>, number] {
+function useWidth<T extends HTMLElement>(): [RefObject<T | null>, number] {
   const ref = useRef<T>(null);
   const [width, setWidth] = useState(640);
   useEffect(() => {
@@ -518,24 +518,22 @@ export function LineChart({
         ))}
       </svg>
       {hover !== null && (
-        <div
-          className="viz-tip"
-          role="status"
-          style={{
-            left: x(hover),
-            top: y(values[hover]),
-            transform:
-              x(hover) > width * 0.6
-                ? 'translate(calc(-100% - 12px), -50%)'
-                : 'translate(12px, -50%)',
+        <Tooltip
+          tip={{
+            x: x(hover),
+            y: y(values[hover]),
+            content: (
+              <>
+                <strong>{categories[hover]}</strong>
+                <div>
+                  <span className="swatch" style={{ background: 'var(--viz-1)' }} />
+                  {name}: {fmtNumber(values[hover], 1)}%
+                </div>
+              </>
+            ),
           }}
-        >
-          <strong>{categories[hover]}</strong>
-          <div>
-            <span className="swatch" style={{ background: 'var(--viz-1)' }} />
-            {name}: {fmtNumber(values[hover], 1)}%
-          </div>
-        </div>
+          width={width}
+        />
       )}
     </div>
   );

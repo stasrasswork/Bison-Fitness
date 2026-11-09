@@ -20,20 +20,22 @@ export const userRepository = {
     role?: Role;
     birthDate?: Date | null;
     notes?: string | null;
-  }) =>
-    prisma.user.create({
+  }) => {
+    const role: Role = data.role ?? 'CLIENT';
+    return prisma.user.create({
       data: {
         email: data.email,
         passwordHash: data.passwordHash,
         fullName: data.fullName,
         phone: data.phone ?? null,
-        role: data.role ?? 'CLIENT',
-        ...((data.role ?? 'CLIENT') === 'CLIENT'
+        role,
+        ...(role === 'CLIENT'
           ? { client: { create: { birthDate: data.birthDate ?? null, notes: data.notes ?? null } } }
           : {}),
       },
       include: userInclude,
-    }),
+    });
+  },
 
   updatePassword: (id: number, passwordHash: string) =>
     prisma.user.update({ where: { id }, data: { passwordHash } }),

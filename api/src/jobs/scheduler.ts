@@ -3,7 +3,7 @@ import { prisma } from '../config/prisma.js';
 import { logger } from '../config/logger.js';
 import { workoutService } from '../services/workoutService.js';
 import { invalidateDashboards } from '../cache/invalidation.js';
-import { addDays, minskDateOf } from '../utils/dates.js';
+import { addDays, minskDateOf, toDateOnly } from '../utils/dates.js';
 
 export async function expireMembershipsJob(): Promise<{
   completedFreezes: number;
@@ -25,7 +25,7 @@ export async function warmScheduleCache(): Promise<number> {
   const anchors = [today, addDays(today, 7)];
   let warmed = 0;
   for (const anchor of anchors) {
-    const result = await workoutService.schedule({ week: anchor.toISOString().slice(0, 10) });
+    const result = await workoutService.schedule({ week: toDateOnly(anchor) });
     if (result.cache !== 'BYPASS') warmed += 1;
   }
   logger.info({ warmed }, 'Кэш расписания прогрет');

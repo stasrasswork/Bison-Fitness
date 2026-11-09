@@ -18,16 +18,18 @@ import {
 } from '../api/client';
 import type { Role, User } from '../api/types';
 
+interface RegisterData {
+  email: string;
+  password: string;
+  fullName: string;
+  phone?: string;
+}
+
 interface AuthState {
   user: User | null;
   loading: boolean;
   login: (email: string, password: string) => Promise<User>;
-  register: (data: {
-    email: string;
-    password: string;
-    fullName: string;
-    phone?: string;
-  }) => Promise<User>;
+  register: (data: RegisterData) => Promise<User>;
   logout: () => Promise<void>;
   setUser: (user: User) => void;
 }
@@ -80,7 +82,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [applyAuth],
   );
   const register = useCallback(
-    async (data: { email: string; password: string; fullName: string; phone?: string }) =>
+    async (data: RegisterData) =>
       applyAuth(await api.post<AuthResponse>('/auth/register', data, false)),
     [applyAuth],
   );
@@ -135,7 +137,6 @@ export function homePathFor(role: Role): string {
     case 'TRAINER':
       return '/trainer';
     case 'ADMIN':
-      return '/analytics/summary';
     case 'MANAGER':
       return '/analytics/summary';
   }

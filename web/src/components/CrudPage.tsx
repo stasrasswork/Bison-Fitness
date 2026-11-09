@@ -42,11 +42,15 @@ export interface CrudConfig<T extends { id: number }> {
   rowExtra?: (row: T) => ReactNode;
 }
 
+/** A field is shown in the form unless it is limited to the other mode (create or edit). */
+function isFieldShown(f: FieldDef, isEdit: boolean): boolean {
+  return !((f.on === 'create' && isEdit) || (f.on === 'edit' && !isEdit));
+}
+
 function validate(fields: FieldDef[], values: FormValues, isEdit: boolean): Record<string, string> {
   const errs: Record<string, string> = {};
   for (const f of fields) {
-    if (f.on === 'create' && isEdit) continue;
-    if (f.on === 'edit' && !isEdit) continue;
+    if (!isFieldShown(f, isEdit)) continue;
     const v = values[f.name];
     if (f.type === 'multi') {
       if (f.required && (!Array.isArray(v) || v.length === 0))
@@ -127,7 +131,7 @@ function CrudForm<T extends { id: number }>({
     >
       <form className="form" onSubmit={submit} noValidate>
         {cfg.fields
-          .filter((f) => !((f.on === 'create' && isEdit) || (f.on === 'edit' && !isEdit)))
+          .filter((f) => isFieldShown(f, isEdit))
           .map((f) => {
             const v = values[f.name];
             const set = (nv: FormValue) => setValues({ ...values, [f.name]: nv });

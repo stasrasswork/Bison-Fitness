@@ -5,7 +5,13 @@ import { Prisma } from '@prisma/client';
 import { prisma } from '../src/config/prisma.js';
 import { analyticsRepository } from '../src/repositories/analyticsRepository.js';
 import { workoutRepository } from '../src/repositories/workoutRepository.js';
-import { addDays, minskDayStart, parseDateOnly, weekRange } from '../src/utils/dates.js';
+import {
+  addDays,
+  minskDayStart,
+  parseDateOnly,
+  toDateOnly,
+  weekRange,
+} from '../src/utils/dates.js';
 
 const DOCS_DIR =
   process.env.DOCS_DIR ??
@@ -48,7 +54,7 @@ async function explain(q: Captured, noSeqScan: boolean): Promise<string> {
   return rows.map((r) => r['QUERY PLAN']).join('\n');
 }
 
-const today = new Date().toISOString().slice(0, 10);
+const today = toDateOnly(new Date());
 const from = minskDayStart(addDays(parseDateOnly(today), -29));
 const to = minskDayStart(addDays(parseDateOnly(today), 1));
 const yearFrom = minskDayStart(addDays(parseDateOnly(today), -365));
