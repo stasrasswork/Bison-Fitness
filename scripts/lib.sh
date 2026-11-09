@@ -3,7 +3,7 @@
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 BACKUP_DIR="${BACKUP_DIR:-$ROOT_DIR/backups}"
-TABLES="users clients trainers rooms workout_types memberships client_memberships workouts bookings visits payments freezes settings"
+TABLES="users clients trainers rooms services workout_types memberships membership_services client_memberships workouts bookings visits payments freezes settings"
 
 dc() {
   (cd "$ROOT_DIR" && docker compose "$@")

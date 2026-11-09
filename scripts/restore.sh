@@ -24,6 +24,8 @@ DB="$(db_name)"
 
 echo "Остановка api"
 dc stop api >/dev/null
+# Bring api back up on any exit, including a failed pg_restore.
+trap 'dc start api >/dev/null 2>&1 || true' EXIT
 
 echo "Пересоздание базы $DB"
 pg_sql postgres "DROP DATABASE IF EXISTS \"$DB\" WITH (FORCE)" >/dev/null
@@ -36,6 +38,7 @@ table_counts "$DB" > "$COUNTS.after"
 
 echo "Запуск api"
 dc start api >/dev/null
+trap - EXIT
 
 echo "Сравнение числа записей (до копирования / после восстановления):"
 status=0
