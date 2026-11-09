@@ -66,7 +66,7 @@ export interface Payment {
 export interface Setting { key: string; value: string; description: string | null }
 export interface ClientRow {
   id: number; userId: number; fullName: string; email: string; phone: string | null; birthDate: string | null;
-  registeredAt: string; isActive: boolean;
+  registeredAt: string; isActive: boolean; notes: string | null;
   activeMembership: { id: number; name: string; endDate: string; status: MembershipStatus } | null;
 }
 export interface RosterItem {

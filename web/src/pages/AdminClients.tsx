@@ -37,11 +37,10 @@ export function ClientsPage() {
       { name: 'birthDate', label: 'Дата рождения', type: 'text', hint: 'Формат ГГГГ-ММ-ДД' },
       { name: 'notes', label: 'Заметки', type: 'textarea' },
     ],
-    initial: (r) => ({ fullName: r?.fullName ?? '', email: '', password: '', phone: r?.phone ?? '', birthDate: r?.birthDate ? r.birthDate.slice(0, 10) : '', notes: '' }),
+    initial: (r) => ({ fullName: r?.fullName ?? '', email: '', password: '', phone: r?.phone ?? '', birthDate: r?.birthDate ? r.birthDate.slice(0, 10) : '', notes: r?.notes ?? '' }),
     toBody: (v, isEdit) => {
-      const base: Record<string, unknown> = { fullName: String(v.fullName).trim(), phone: orNull(v.phone) };
+      const base: Record<string, unknown> = { fullName: String(v.fullName).trim(), phone: orNull(v.phone), notes: orNull(v.notes) };
       if (orNull(v.birthDate)) base.birthDate = orNull(v.birthDate);
-      if (orNull(v.notes)) base.notes = orNull(v.notes);
       return isEdit ? base : { ...base, email: String(v.email).trim(), password: String(v.password), phone: orNull(v.phone) ?? undefined };
     },
   };
