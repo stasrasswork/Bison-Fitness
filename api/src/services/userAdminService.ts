@@ -11,7 +11,12 @@ import { toClientMembershipDtos } from './membershipDto.js';
 import { parseDateOnly, toDateOnly, todayUtc } from '../utils/dates.js';
 import { pageResult } from '../utils/pagination.js';
 
-const USER_SORT = { id: 'id', email: 'email', fullName: 'fullName', createdAt: 'createdAt' } as const;
+const USER_SORT = {
+  id: 'id',
+  email: 'email',
+  fullName: 'fullName',
+  createdAt: 'createdAt',
+} as const;
 const CLIENT_SORT = { id: 'id', fullName: 'fullName', registeredAt: 'registeredAt' } as const;
 export type UserSort = keyof typeof USER_SORT;
 export type ClientSort = keyof typeof CLIENT_SORT;
@@ -19,7 +24,10 @@ export type ClientSort = keyof typeof CLIENT_SORT;
 const clientInclude = { user: true } satisfies Prisma.ClientInclude;
 type ClientRow = Prisma.ClientGetPayload<{ include: typeof clientInclude }>;
 
-async function toClientDto(c: ClientRow, activeMembership: { id: number; name: string; endDate: string; status: string } | null) {
+async function toClientDto(
+  c: ClientRow,
+  activeMembership: { id: number; name: string; endDate: string; status: string } | null,
+) {
   return {
     id: c.id,
     userId: c.userId,
@@ -36,44 +44,96 @@ async function toClientDto(c: ClientRow, activeMembership: { id: number; name: s
 
 async function activeMembershipMap(clientIds: number[]) {
   const rows = await prisma.clientMembership.findMany({
-    where: { clientId: { in: clientIds }, status: { in: ['ACTIVE', 'FROZEN'] }, endDate: { gte: todayUtc() } },
+    where: {
+      clientId: { in: clientIds },
+      status: { in: ['ACTIVE', 'FROZEN'] },
+      endDate: { gte: todayUtc() },
+    },
     include: { membership: { select: { name: true } } },
     orderBy: { endDate: 'desc' },
   });
   const map = new Map<number, { id: number; name: string; endDate: string; status: string }>();
   for (const r of rows) {
-    if (!map.has(r.clientId)) map.set(r.clientId, { id: r.id, name: r.membership.name, endDate: toDateOnly(r.endDate), status: r.status });
+    if (!map.has(r.clientId))
+      map.set(r.clientId, {
+        id: r.id,
+        name: r.membership.name,
+        endDate: toDateOnly(r.endDate),
+        status: r.status,
+      });
   }
   return map;
 }
 
 export const userAdminService = {
-  async listUsers(q: { role?: Role; isActive?: boolean; search?: string; sort: UserSort; order: 'asc' | 'desc'; page: number; pageSize: number }) {
+  async listUsers(q: {
+    role?: Role;
+    isActive?: boolean;
+    search?: string;
+    sort: UserSort;
+    order: 'asc' | 'desc';
+    page: number;
+    pageSize: number;
+  }) {
     const where: Prisma.UserWhereInput = {
       role: q.role,
       isActive: q.isActive,
-      ...(q.search ? { OR: [{ email: { contains: q.search, mode: 'insensitive' } }, { fullName: { contains: q.search, mode: 'insensitive' } }] } : {}),
+      ...(q.search
+        ? {
+            OR: [
+              { email: { contains: q.search, mode: 'insensitive' } },
+              { fullName: { contains: q.search, mode: 'insensitive' } },
+            ],
+          }
+        : {}),
     };
-    const { items, total } = await userRepository.list(where, { [USER_SORT[q.sort]]: q.order }, (q.page - 1) * q.pageSize, q.pageSize);
+    const { items, total } = await userRepository.list(
+      where,
+      { [USER_SORT[q.sort]]: q.order },
+      (q.page - 1) * q.pageSize,
+      q.pageSize,
+    );
     return pageResult(items.map(toUserDto), q.page, q.pageSize, total);
   },
 
-  async createUser(input: { email: string; password: string; fullName: string; phone?: string | null; role: 'CLIENT' | 'ADMIN' | 'MANAGER' }) {
+  async createUser(input: {
+    email: string;
+    password: string;
+    fullName: string;
+    phone?: string | null;
+    role: 'CLIENT' | 'ADMIN' | 'MANAGER';
+  }) {
     const credentials = await newUserCredentials(input.email, input.password);
-    return toUserDto(await userRepository.createClientUser({ ...credentials, fullName: input.fullName, phone: input.phone, role: input.role }));
+    return toUserDto(
+      await userRepository.createClientUser({
+        ...credentials,
+        fullName: input.fullName,
+        phone: input.phone,
+        role: input.role,
+      }),
+    );
   },
 
   async updateUser(
     actorId: number,
     id: number,
-    input: { fullName?: string; phone?: string | null; role?: 'CLIENT' | 'ADMIN' | 'MANAGER'; isActive?: boolean; password?: string },
+    input: {
+      fullName?: string;
+      phone?: string | null;
+      role?: 'CLIENT' | 'ADMIN' | 'MANAGER';
+      isActive?: boolean;
+      password?: string;
+    },
   ) {
     const user = await userRepository.findById(id);
     if (!user) throw notFound('Пользователь не найден');
-    if (input.isActive === false && id === actorId) throw unprocessable('VALIDATION_ERROR', 'Нельзя деактивировать собственную учётную запись');
+    if (input.isActive === false && id === actorId)
+      throw unprocessable('VALIDATION_ERROR', 'Нельзя деактивировать собственную учётную запись');
     if (input.role !== undefined && input.role !== user.role) {
-      if (user.role === 'TRAINER') throw unprocessable('VALIDATION_ERROR', 'Роль тренера изменить нельзя');
-      if (id === actorId) throw unprocessable('VALIDATION_ERROR', 'Нельзя изменить собственную роль');
+      if (user.role === 'TRAINER')
+        throw unprocessable('VALIDATION_ERROR', 'Роль тренера изменить нельзя');
+      if (id === actorId)
+        throw unprocessable('VALIDATION_ERROR', 'Нельзя изменить собственную роль');
     }
     await prisma.$transaction(async (tx) => {
       await tx.user.update({
@@ -83,7 +143,9 @@ export const userAdminService = {
           phone: input.phone,
           role: input.role,
           isActive: input.isActive,
-          ...(input.password ? { passwordHash: await bcrypt.hash(input.password, env.BCRYPT_ROUNDS) } : {}),
+          ...(input.password
+            ? { passwordHash: await bcrypt.hash(input.password, env.BCRYPT_ROUNDS) }
+            : {}),
         },
       });
       if (input.role === 'CLIENT' && !user.client) await tx.client.create({ data: { userId: id } });
@@ -91,26 +153,54 @@ export const userAdminService = {
     return toUserDto((await userRepository.findById(id))!);
   },
 
-  async listClients(q: { search?: string; isActive?: boolean; churned?: boolean; sort: ClientSort; order: 'asc' | 'desc'; page: number; pageSize: number }) {
+  async listClients(q: {
+    search?: string;
+    isActive?: boolean;
+    churned?: boolean;
+    sort: ClientSort;
+    order: 'asc' | 'desc';
+    page: number;
+    pageSize: number;
+  }) {
     const where: Prisma.ClientWhereInput = {
       user: {
         isActive: q.isActive,
-        ...(q.search ? { OR: [{ email: { contains: q.search, mode: 'insensitive' } }, { fullName: { contains: q.search, mode: 'insensitive' } }] } : {}),
+        ...(q.search
+          ? {
+              OR: [
+                { email: { contains: q.search, mode: 'insensitive' } },
+                { fullName: { contains: q.search, mode: 'insensitive' } },
+              ],
+            }
+          : {}),
       },
     };
     if (q.churned !== undefined) {
-      const rows = await prisma.$queryRaw<Array<{ client_id: number }>>(Prisma.sql`SELECT client_id FROM churn_clients(current_date)`);
+      const rows = await prisma.$queryRaw<Array<{ client_id: number }>>(
+        Prisma.sql`SELECT client_id FROM churn_clients(current_date)`,
+      );
       const ids = rows.map((r) => r.client_id);
       where.id = q.churned ? { in: ids } : { notIn: ids };
     }
     const orderBy: Prisma.ClientOrderByWithRelationInput =
       q.sort === 'fullName' ? { user: { fullName: q.order } } : { [CLIENT_SORT[q.sort]]: q.order };
     const [rows, total] = await prisma.$transaction([
-      prisma.client.findMany({ where, orderBy, skip: (q.page - 1) * q.pageSize, take: q.pageSize, include: clientInclude }),
+      prisma.client.findMany({
+        where,
+        orderBy,
+        skip: (q.page - 1) * q.pageSize,
+        take: q.pageSize,
+        include: clientInclude,
+      }),
       prisma.client.count({ where }),
     ]);
     const memberships = await activeMembershipMap(rows.map((r) => r.id));
-    return pageResult(await Promise.all(rows.map((r) => toClientDto(r, memberships.get(r.id) ?? null))), q.page, q.pageSize, total);
+    return pageResult(
+      await Promise.all(rows.map((r) => toClientDto(r, memberships.get(r.id) ?? null))),
+      q.page,
+      q.pageSize,
+      total,
+    );
   },
 
   async getClient(id: number) {
@@ -121,7 +211,14 @@ export const userAdminService = {
     return { ...(await toClientDto(row, active)), memberships };
   },
 
-  async createClient(input: { email: string; password: string; fullName: string; phone?: string | null; birthDate?: string | null; notes?: string | null }) {
+  async createClient(input: {
+    email: string;
+    password: string;
+    fullName: string;
+    phone?: string | null;
+    birthDate?: string | null;
+    notes?: string | null;
+  }) {
     const user = await userRepository.createClientUser({
       ...(await newUserCredentials(input.email, input.password)),
       fullName: input.fullName,
@@ -132,15 +229,31 @@ export const userAdminService = {
     return this.getClient(user.client!.id);
   },
 
-  async updateClient(id: number, input: { fullName?: string; phone?: string | null; birthDate?: string | null; notes?: string | null; isActive?: boolean }) {
+  async updateClient(
+    id: number,
+    input: {
+      fullName?: string;
+      phone?: string | null;
+      birthDate?: string | null;
+      notes?: string | null;
+      isActive?: boolean;
+    },
+  ) {
     const client = await prisma.client.findUnique({ where: { id } });
     if (!client) throw notFound('Клиент не найден');
     await prisma.client.update({
       where: { id },
       data: {
-        birthDate: input.birthDate === undefined ? undefined : input.birthDate === null ? null : parseDateOnly(input.birthDate),
+        birthDate:
+          input.birthDate === undefined
+            ? undefined
+            : input.birthDate === null
+              ? null
+              : parseDateOnly(input.birthDate),
         notes: input.notes,
-        user: { update: { fullName: input.fullName, phone: input.phone, isActive: input.isActive } },
+        user: {
+          update: { fullName: input.fullName, phone: input.phone, isActive: input.isActive },
+        },
       },
     });
     return this.getClient(id);

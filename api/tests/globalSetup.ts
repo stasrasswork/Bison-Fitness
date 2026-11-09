@@ -1,7 +1,9 @@
 import { execSync } from 'node:child_process';
 import { PrismaClient } from '@prisma/client';
 
-const testDb = process.env.TEST_DATABASE_URL ?? 'postgresql://bison:bison@localhost:5433/bison_fitness_test?schema=public';
+const testDb =
+  process.env.TEST_DATABASE_URL ??
+  'postgresql://bison:bison@localhost:5433/bison_fitness_test?schema=public';
 
 export default async function setup(): Promise<void> {
   const url = new URL(testDb);

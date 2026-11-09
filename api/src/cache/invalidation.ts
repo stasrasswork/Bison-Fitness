@@ -1,8 +1,12 @@
 import { deleteByPattern } from './cache.js';
 import { weekRange, minskDateOf } from '../utils/dates.js';
 
-export const scheduleKey = (label: string, roomId?: number, typeId?: number, trainerId?: number): string =>
-  `schedule:week:${label}:${roomId ?? 'all'}:${typeId ?? 'all'}:${trainerId ?? 'all'}`;
+export const scheduleKey = (
+  label: string,
+  roomId?: number,
+  typeId?: number,
+  trainerId?: number,
+): string => `schedule:week:${label}:${roomId ?? 'all'}:${typeId ?? 'all'}:${trainerId ?? 'all'}`;
 
 export const dashKey = (name: string, ...parts: Array<string | number | undefined>): string =>
   `dash:${name}:${parts.map((p) => p ?? 'all').join(':')}`;
@@ -22,6 +26,8 @@ export async function invalidateDashboards(): Promise<void> {
 }
 
 /** Booking/cancelling a booking, changing a class: invalidates the schedule of the affected week and dashboards. */
-export async function invalidateAfterScheduleChange(...instants: Array<Date | null | undefined>): Promise<void> {
+export async function invalidateAfterScheduleChange(
+  ...instants: Array<Date | null | undefined>
+): Promise<void> {
   await Promise.all([invalidateScheduleWeeks(instants), invalidateDashboards()]);
 }

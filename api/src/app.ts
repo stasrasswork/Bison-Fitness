@@ -16,7 +16,13 @@ export function createApp(): Express {
   app.set('trust proxy', 'loopback, linklocal, uniquelocal');
 
   app.use(helmet({ contentSecurityPolicy: false }));
-  app.use(cors({ origin: env.CORS_ORIGIN.split(',').map((o) => o.trim()), credentials: true, exposedHeaders: ['X-Cache'] }));
+  app.use(
+    cors({
+      origin: env.CORS_ORIGIN.split(',').map((o) => o.trim()),
+      credentials: true,
+      exposedHeaders: ['X-Cache'],
+    }),
+  );
   app.use(pinoHttp({ logger, autoLogging: { ignore: (req) => req.url === '/api/health' } }));
   app.use(express.json({ limit: '100kb' }));
   app.use(cookieParser());

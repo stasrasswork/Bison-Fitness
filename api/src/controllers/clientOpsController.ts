@@ -14,7 +14,10 @@ const idParam = z.object({ id: posInt });
 const clientIdParam = z.object({ clientId: posInt });
 const clientAndId = z.object({ clientId: posInt, id: posInt });
 const workoutClient = z.object({ workoutId: posInt, clientId: posInt });
-const dateOnly = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Ожидается дата YYYY-MM-DD').refine((s) => !Number.isNaN(Date.parse(s)), 'Некорректная дата');
+const dateOnly = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, 'Ожидается дата YYYY-MM-DD')
+  .refine((s) => !Number.isNaN(Date.parse(s)), 'Некорректная дата');
 const instant = z.iso.datetime({ offset: true }).transform((s) => new Date(s));
 const msStatus = z.enum(['ACTIVE', 'FROZEN', 'EXPIRED', 'CANCELLED']);
 
@@ -34,14 +37,22 @@ const adminPurchase = z.object({
   method,
   amount: z.number().min(0).max(1_000_000).optional(),
 });
-const adminRenew = z.object({ membershipId: z.number().int().positive().optional(), method, amount: z.number().min(0).max(1_000_000).optional() });
+const adminRenew = z.object({
+  membershipId: z.number().int().positive().optional(),
+  method,
+  amount: z.number().min(0).max(1_000_000).optional(),
+});
 const freezeBody = z.object({ days: z.number().int().positive().max(366) });
 const bookBody = z.object({
   workoutId: z.number().int().positive(),
   clientId: z.number().int().positive().optional(),
   clientMembershipId: z.number().int().positive().optional(),
 });
-const bookingsMine = paginationSchema.extend({ status: z.enum(['BOOKED', 'CANCELLED']).optional(), from: instant.optional(), to: instant.optional() });
+const bookingsMine = paginationSchema.extend({
+  status: z.enum(['BOOKED', 'CANCELLED']).optional(),
+  from: instant.optional(),
+  to: instant.optional(),
+});
 const bookingsAdmin = bookingsMine.extend({
   clientId: posInt.optional(),
   workoutId: posInt.optional(),
@@ -50,7 +61,11 @@ const bookingsAdmin = bookingsMine.extend({
 });
 const visitBody = z.object({ status: z.enum(['ATTENDED', 'MISSED']) });
 const visitsMine = paginationSchema.extend({ from: instant.optional(), to: instant.optional() });
-const visitsAdmin = visitsMine.extend({ clientId: posInt.optional(), workoutId: posInt.optional(), status: z.enum(['ATTENDED', 'MISSED']).optional() });
+const visitsAdmin = visitsMine.extend({
+  clientId: posInt.optional(),
+  workoutId: posInt.optional(),
+  status: z.enum(['ATTENDED', 'MISSED']).optional(),
+});
 const paymentsMine = paginationSchema;
 const payPendingBody = z.object({ payment: z.object({ simulate: z.enum(['success', 'fail']) }) });
 const paymentsAdmin = paginationSchema.extend({
@@ -115,14 +130,26 @@ export const clientOpsController = {
   async adminPurchase(req: Request, res: Response) {
     const { clientId } = parse(clientIdParam, req.params);
     const b = parse(adminPurchase, req.body);
-    res.status(201).json(await clientMembershipService.purchase({ clientId, membershipId: b.membershipId, startDate: b.startDate, pay: { method: b.method, amount: b.amount } }));
+    res.status(201).json(
+      await clientMembershipService.purchase({
+        clientId,
+        membershipId: b.membershipId,
+        startDate: b.startDate,
+        pay: { method: b.method, amount: b.amount },
+      }),
+    );
   },
   async adminRenew(req: Request, res: Response) {
     const { clientId, id } = parse(clientAndId, req.params);
     const b = parse(adminRenew, req.body);
     const current = await clientMembershipService.get(id);
     res.status(201).json(
-      await clientMembershipService.purchase({ clientId, membershipId: b.membershipId ?? current.membershipId, renewOfId: id, pay: { method: b.method, amount: b.amount } }),
+      await clientMembershipService.purchase({
+        clientId,
+        membershipId: b.membershipId ?? current.membershipId,
+        renewOfId: id,
+        pay: { method: b.method, amount: b.amount },
+      }),
     );
   },
   async cancelMembership(req: Request, res: Response) {
@@ -133,7 +160,15 @@ export const clientOpsController = {
     res.json(await freezeService.list(req.user!, parse(idParam, req.params).id));
   },
   async createFreeze(req: Request, res: Response) {
-    res.status(201).json(await freezeService.create(req.user!, parse(idParam, req.params).id, parse(freezeBody, req.body).days));
+    res
+      .status(201)
+      .json(
+        await freezeService.create(
+          req.user!,
+          parse(idParam, req.params).id,
+          parse(freezeBody, req.body).days,
+        ),
+      );
   },
   async cancelFreeze(req: Request, res: Response) {
     res.json(await freezeService.cancel(req.user!, parse(idParam, req.params).id));
@@ -156,7 +191,9 @@ export const clientOpsController = {
 
   async markVisit(req: Request, res: Response) {
     const { workoutId, clientId } = parse(workoutClient, req.params);
-    res.json(await visitService.mark(req.user!, workoutId, clientId, parse(visitBody, req.body).status));
+    res.json(
+      await visitService.mark(req.user!, workoutId, clientId, parse(visitBody, req.body).status),
+    );
   },
   async unmarkVisit(req: Request, res: Response) {
     const { workoutId, clientId } = parse(workoutClient, req.params);
@@ -164,7 +201,9 @@ export const clientOpsController = {
     res.status(204).end();
   },
   async myVisits(req: Request, res: Response) {
-    res.json(await visitService.list({ clientId: clientIdOf(req), ...parse(visitsMine, req.query) }));
+    res.json(
+      await visitService.list({ clientId: clientIdOf(req), ...parse(visitsMine, req.query) }),
+    );
   },
   async listVisits(req: Request, res: Response) {
     res.json(await visitService.list(parse(visitsAdmin, req.query)));
@@ -172,7 +211,15 @@ export const clientOpsController = {
 
   async myPayments(req: Request, res: Response) {
     const q = parse(paymentsMine, req.query);
-    res.json(await paymentService.list({ clientId: clientIdOf(req) }, 'createdAt', 'desc', q.page, q.pageSize));
+    res.json(
+      await paymentService.list(
+        { clientId: clientIdOf(req) },
+        'createdAt',
+        'desc',
+        q.page,
+        q.pageSize,
+      ),
+    );
   },
   async myPayPending(req: Request, res: Response) {
     const { id } = parse(idParam, req.params);

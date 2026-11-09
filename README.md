@@ -48,23 +48,23 @@ After startup:
 
 Password for all: `Demo123!`
 
-| Role | Login |
-|---|---|
-| Administrator | `admin@bison.fit` |
-| Manager | `manager@bison.fit` |
-| Trainer | `trainer1@bison.fit` … `trainer7@bison.fit` |
-| Client | `client01@bison.fit` … `client40@bison.fit` |
+| Role          | Login                                       |
+| ------------- | ------------------------------------------- |
+| Administrator | `admin@bison.fit`                           |
+| Manager       | `manager@bison.fit`                         |
+| Trainer       | `trainer1@bison.fit` … `trainer7@bison.fit` |
+| Client        | `client01@bison.fit` … `client40@bison.fit` |
 
 In the demo data, some clients are intentionally "churning" (no visits for 30+ days while having an active membership), and some classes have one free spot left.
 
 ## Ports
 
-| Service | Container | Host port |
-|---|---|---|
-| web (Nginx) | `bison-fitness-web` | 80 (`WEB_PORT`) |
-| api | `bison-fitness-api` | not published, available through Nginx at `/api/` |
-| postgres | `bison-fitness-postgres` | not published |
-| redis | `bison-fitness-redis` | not published |
+| Service     | Container                | Host port                                         |
+| ----------- | ------------------------ | ------------------------------------------------- |
+| web (Nginx) | `bison-fitness-web`      | 80 (`WEB_PORT`)                                   |
+| api         | `bison-fitness-api`      | not published, available through Nginx at `/api/` |
+| postgres    | `bison-fitness-postgres` | not published                                     |
+| redis       | `bison-fitness-redis`    | not published                                     |
 
 ## Managing the stack
 
@@ -83,18 +83,18 @@ After `docker compose down -v`, the next `up --build` creates the DB again and l
 
 Variables are set in `.env` in the root (sample: `.env.example`). Default values in `docker-compose.yml` are suitable for demo use only. For a real deployment, replace the DB password and the JWT secrets (`openssl rand -hex 32`).
 
-| Variable | Default | Purpose |
-|---|---|---|
-| `WEB_PORT` | `80` | web port on the host |
-| `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` | `bison`, `bison_demo_password`, `bison_fitness` | DB access |
-| `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET` | demo values | JWT secrets, at least 32 characters |
-| `JWT_ACCESS_TTL`, `JWT_REFRESH_TTL` | `15m`, `7d` | token lifetime |
-| `CORS_ORIGIN` | `http://localhost` | site address for CORS |
-| `BCRYPT_ROUNDS` | `10` | password hashing cost |
-| `RATE_LIMIT_LOGIN_MAX`, `RATE_LIMIT_LOGIN_WINDOW_MIN` | `10`, `15` | login attempt limit |
-| `CRON_ENABLED` | `true` | background jobs (subscription expiry, completion of freezes) |
-| `LOG_LEVEL` | `info` | log level |
-| `SEED` | `true` | load demo data on startup |
+| Variable                                              | Default                                         | Purpose                                                      |
+| ----------------------------------------------------- | ----------------------------------------------- | ------------------------------------------------------------ |
+| `WEB_PORT`                                            | `80`                                            | web port on the host                                         |
+| `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`   | `bison`, `bison_demo_password`, `bison_fitness` | DB access                                                    |
+| `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`             | demo values                                     | JWT secrets, at least 32 characters                          |
+| `JWT_ACCESS_TTL`, `JWT_REFRESH_TTL`                   | `15m`, `7d`                                     | token lifetime                                               |
+| `CORS_ORIGIN`                                         | `http://localhost`                              | site address for CORS                                        |
+| `BCRYPT_ROUNDS`                                       | `10`                                            | password hashing cost                                        |
+| `RATE_LIMIT_LOGIN_MAX`, `RATE_LIMIT_LOGIN_WINDOW_MIN` | `10`, `15`                                      | login attempt limit                                          |
+| `CRON_ENABLED`                                        | `true`                                          | background jobs (subscription expiry, completion of freezes) |
+| `LOG_LEVEL`                                           | `info`                                          | log level                                                    |
+| `SEED`                                                | `true`                                          | load demo data on startup                                    |
 
 Additionally, variables that are not in `docker-compose.yml` and `.env.example`:
 

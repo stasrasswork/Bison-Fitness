@@ -1,6 +1,11 @@
 import type { Request, Response } from 'express';
 import { z } from 'zod';
-import { analyticsService, csvBuilders, type Analysed, type RangeParams } from '../services/analyticsService.js';
+import {
+  analyticsService,
+  csvBuilders,
+  type Analysed,
+  type RangeParams,
+} from '../services/analyticsService.js';
 import { prisma } from '../config/prisma.js';
 import { parse } from '../middleware/validate.js';
 import { addDays, minskDateOf, parseDateOnly, toDateOnly } from '../utils/dates.js';
@@ -16,13 +21,17 @@ const dateOnly = z
 const rangeSchema = z.object({ from: dateOnly.optional(), to: dateOnly.optional() });
 const unitSchema = z.object({ groupBy: z.enum(GROUP_UNITS).default('day') });
 const trainerSchema = z.object({
-  sort: z.enum(['workoutsCount', 'hours', 'avgFillPct', 'uniqueClients', 'fullName']).default('workoutsCount'),
+  sort: z
+    .enum(['workoutsCount', 'hours', 'avgFillPct', 'uniqueClients', 'fullName'])
+    .default('workoutsCount'),
   order: orderSchema.default('desc'),
 });
 const churnSchema = z.object({
   asOf: dateOnly.optional(),
   months: z.coerce.number().int().min(1).max(24).default(6),
-  sort: z.enum(['daysSinceVisit', 'fullName', 'lastMembershipEnd', 'totalPaid']).default('daysSinceVisit'),
+  sort: z
+    .enum(['daysSinceVisit', 'fullName', 'lastMembershipEnd', 'totalPaid'])
+    .default('daysSinceVisit'),
   order: orderSchema.default('desc'),
 });
 const hallSchema = z.object({ roomId: z.coerce.number().int().positive().optional() });
@@ -35,7 +44,8 @@ function range(query: unknown): RangeParams {
   const from = q.from ?? toDateOnly(addDays(parseDateOnly(to), -29));
   const span = (parseDateOnly(to).getTime() - parseDateOnly(from).getTime()) / 86_400_000;
   if (span < 0) throw unprocessable('VALIDATION_ERROR', 'Дата начала периода позже даты окончания');
-  if (span > MAX_RANGE_DAYS) throw unprocessable('VALIDATION_ERROR', `Период не может превышать ${MAX_RANGE_DAYS} дней`);
+  if (span > MAX_RANGE_DAYS)
+    throw unprocessable('VALIDATION_ERROR', `Период не может превышать ${MAX_RANGE_DAYS} дней`);
   return { from, to };
 }
 
@@ -60,13 +70,21 @@ export const analyticsController = {
   },
 
   async hallLoad(req: Request, res: Response) {
-    sendJson(res, await analyticsService.hallLoad(range(req.query), parse(hallSchema, req.query).roomId));
+    sendJson(
+      res,
+      await analyticsService.hallLoad(range(req.query), parse(hallSchema, req.query).roomId),
+    );
   },
   async hallLoadCsv(req: Request, res: Response) {
     const r = range(req.query);
     const result = await analyticsService.hallLoad(r, parse(hallSchema, req.query).roomId);
     const rooms = await prisma.room.findMany({ select: { id: true, name: true } });
-    sendCsv(res, `hall-load_${r.from}_${r.to}`, csvBuilders.hallLoad(result.data, new Map(rooms.map((x) => [x.id, x.name]))), result.cache);
+    sendCsv(
+      res,
+      `hall-load_${r.from}_${r.to}`,
+      csvBuilders.hallLoad(result.data, new Map(rooms.map((x) => [x.id, x.name]))),
+      result.cache,
+    );
   },
 
   async trainerLoad(req: Request, res: Response) {
@@ -77,7 +95,12 @@ export const analyticsController = {
     const q = parse(trainerSchema, req.query);
     const r = range(req.query);
     const result = await analyticsService.trainerLoad(r, q.sort, q.order);
-    sendCsv(res, `trainer-load_${r.from}_${r.to}`, csvBuilders.trainerLoad(result.data), result.cache);
+    sendCsv(
+      res,
+      `trainer-load_${r.from}_${r.to}`,
+      csvBuilders.trainerLoad(result.data),
+      result.cache,
+    );
   },
 
   async churn(req: Request, res: Response) {
@@ -92,7 +115,10 @@ export const analyticsController = {
   },
 
   async sales(req: Request, res: Response) {
-    sendJson(res, await analyticsService.sales(range(req.query), parse(unitSchema, req.query).groupBy));
+    sendJson(
+      res,
+      await analyticsService.sales(range(req.query), parse(unitSchema, req.query).groupBy),
+    );
   },
   async salesCsv(req: Request, res: Response) {
     const r = range(req.query);
@@ -101,7 +127,10 @@ export const analyticsController = {
   },
 
   async attendance(req: Request, res: Response) {
-    sendJson(res, await analyticsService.attendance(range(req.query), parse(unitSchema, req.query).groupBy));
+    sendJson(
+      res,
+      await analyticsService.attendance(range(req.query), parse(unitSchema, req.query).groupBy),
+    );
   },
   async attendanceCsv(req: Request, res: Response) {
     const r = range(req.query);

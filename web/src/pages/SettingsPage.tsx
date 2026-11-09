@@ -32,14 +32,31 @@ function SettingRow({ s, readOnly }: { s: Setting; readOnly: boolean }) {
       <div>
         <strong>{SETTING_LABEL[s.key] ?? s.key}</strong>
         {s.description && <p className="muted small">{s.description}</p>}
-        {error && <p className="field-error" role="alert">{error}</p>}
+        {error && (
+          <p className="field-error" role="alert">
+            {error}
+          </p>
+        )}
       </div>
       {readOnly ? (
         <span className="setting-value">{s.value}</span>
       ) : (
         <div className="inline-form">
-          <input aria-label={SETTING_LABEL[s.key] ?? s.key} type="number" min={0} value={value} onChange={(e) => setValue(e.target.value)} />
-          <button type="button" className="btn btn-primary btn-sm" disabled={save.isPending || value === s.value} onClick={submit}>Сохранить</button>
+          <input
+            aria-label={SETTING_LABEL[s.key] ?? s.key}
+            type="number"
+            min={0}
+            value={value}
+            onChange={(e) => setValue(e.target.value)}
+          />
+          <button
+            type="button"
+            className="btn btn-primary btn-sm"
+            disabled={save.isPending || value === s.value}
+            onClick={submit}
+          >
+            Сохранить
+          </button>
         </div>
       )}
     </li>
@@ -52,11 +69,20 @@ export default function SettingsPage() {
   const q = useQuery({ queryKey: ['settings'], queryFn: () => api.get<Setting[]>('/settings') });
   return (
     <>
-      <PageHeader title="Настройки" subtitle={readOnly ? 'Пороговые значения бизнес-правил клуба (только просмотр).' : 'Пороговые значения бизнес-правил: заморозка, отмена записи, отток.'} />
+      <PageHeader
+        title="Настройки"
+        subtitle={
+          readOnly
+            ? 'Пороговые значения бизнес-правил клуба (только просмотр).'
+            : 'Пороговые значения бизнес-правил: заморозка, отмена записи, отток.'
+        }
+      />
       <QueryState q={q}>
         {(list) => (
           <ul className="card setting-list">
-            {list.map((s) => <SettingRow key={s.key + s.value} s={s} readOnly={readOnly} />)}
+            {list.map((s) => (
+              <SettingRow key={s.key + s.value} s={s} readOnly={readOnly} />
+            ))}
           </ul>
         )}
       </QueryState>

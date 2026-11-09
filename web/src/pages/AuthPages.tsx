@@ -28,7 +28,8 @@ export function LoginPage() {
   const location = useLocation();
   const rawFrom = (location.state as { from?: string } | null)?.from;
   // A path from state may belong to a different role (e.g. after logging in with another account): in that case go to the role's home page
-  const targetFor = (role: Role) => (rawFrom && canAccessPath(rawFrom, role) ? rawFrom : homePathFor(role));
+  const targetFor = (role: Role) =>
+    rawFrom && canAccessPath(rawFrom, role) ? rawFrom : homePathFor(role);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -60,12 +61,28 @@ export function LoginPage() {
       <p className="muted">Войдите в личный кабинет Bison Fitness.</p>
       <form className="form" onSubmit={submit} noValidate>
         <Field label="E-mail">
-          <input type="email" name="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} />
+          <input
+            type="email"
+            name="email"
+            autoComplete="username"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+          />
         </Field>
         <Field label="Пароль">
-          <input type="password" name="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+          <input
+            type="password"
+            name="password"
+            autoComplete="current-password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+          />
         </Field>
-        {error && <div className="alert alert-error" role="alert">{error}</div>}
+        {error && (
+          <div className="alert alert-error" role="alert">
+            {error}
+          </div>
+        )}
         <button className="btn btn-primary btn-block" type="submit" disabled={busy}>
           {busy ? 'Входим...' : 'Войти'}
         </button>
@@ -99,21 +116,33 @@ export function LoginPage() {
 export function RegisterPage() {
   const { user, register } = useAuth();
   const navigate = useNavigate();
-  const [form, setForm] = useState({ fullName: '', email: '', phone: '', password: '', confirm: '' });
+  const [form, setForm] = useState({
+    fullName: '',
+    email: '',
+    phone: '',
+    password: '',
+    confirm: '',
+  });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   if (user) return <Navigate to={homePathFor(user.role)} replace />;
 
-  const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) => setForm({ ...form, [k]: e.target.value });
+  const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) =>
+    setForm({ ...form, [k]: e.target.value });
 
   const validate = (): Record<string, string> => {
     const v: Record<string, string> = {};
     if (form.fullName.trim().length < 3) v.fullName = 'Укажите ФИО полностью';
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)) v.email = 'Введите корректный e-mail';
-    if (form.phone && !/^\+?[0-9\s()-]{7,20}$/.test(form.phone)) v.phone = 'Телефон в формате +375291234567';
-    if (form.password.length < 8 || !/[A-Za-zА-Яа-я]/.test(form.password) || !/\d/.test(form.password)) {
+    if (form.phone && !/^\+?[0-9\s()-]{7,20}$/.test(form.phone))
+      v.phone = 'Телефон в формате +375291234567';
+    if (
+      form.password.length < 8 ||
+      !/[A-Za-zА-Яа-я]/.test(form.password) ||
+      !/\d/.test(form.password)
+    ) {
       v.password = 'Не менее 8 символов, буква и цифра';
     }
     if (form.confirm !== form.password) v.confirm = 'Пароли не совпадают';
@@ -147,24 +176,60 @@ export function RegisterPage() {
   return (
     <div className="auth-card">
       <h1>Регистрация</h1>
-      <p className="muted">Создайте аккаунт клиента, чтобы записываться на тренировки и покупать абонементы.</p>
+      <p className="muted">
+        Создайте аккаунт клиента, чтобы записываться на тренировки и покупать абонементы.
+      </p>
       <form className="form" onSubmit={submit} noValidate>
         <Field label="ФИО" error={errors.fullName}>
-          <input name="fullName" autoComplete="name" value={form.fullName} onChange={set('fullName')} />
+          <input
+            name="fullName"
+            autoComplete="name"
+            value={form.fullName}
+            onChange={set('fullName')}
+          />
         </Field>
         <Field label="E-mail" error={errors.email}>
-          <input type="email" name="email" autoComplete="email" value={form.email} onChange={set('email')} />
+          <input
+            type="email"
+            name="email"
+            autoComplete="email"
+            value={form.email}
+            onChange={set('email')}
+          />
         </Field>
         <Field label="Телефон (необязательно)" error={errors.phone}>
-          <input type="tel" name="phone" autoComplete="tel" value={form.phone} onChange={set('phone')} placeholder="+375291234567" />
+          <input
+            type="tel"
+            name="phone"
+            autoComplete="tel"
+            value={form.phone}
+            onChange={set('phone')}
+            placeholder="+375291234567"
+          />
         </Field>
         <Field label="Пароль" error={errors.password} hint="Не менее 8 символов, буква и цифра">
-          <input type="password" name="password" autoComplete="new-password" value={form.password} onChange={set('password')} />
+          <input
+            type="password"
+            name="password"
+            autoComplete="new-password"
+            value={form.password}
+            onChange={set('password')}
+          />
         </Field>
         <Field label="Повторите пароль" error={errors.confirm}>
-          <input type="password" name="confirm" autoComplete="new-password" value={form.confirm} onChange={set('confirm')} />
+          <input
+            type="password"
+            name="confirm"
+            autoComplete="new-password"
+            value={form.confirm}
+            onChange={set('confirm')}
+          />
         </Field>
-        {error && <div className="alert alert-error" role="alert">{error}</div>}
+        {error && (
+          <div className="alert alert-error" role="alert">
+            {error}
+          </div>
+        )}
         <button className="btn btn-primary btn-block" type="submit" disabled={busy}>
           {busy ? 'Создаём аккаунт...' : 'Зарегистрироваться'}
         </button>

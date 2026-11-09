@@ -1,9 +1,20 @@
-import { membershipRepository, type ClientMembershipRow } from '../repositories/membershipRepository.js';
+import {
+  membershipRepository,
+  type ClientMembershipRow,
+} from '../repositories/membershipRepository.js';
 import type { Db } from '../repositories/db.js';
 import { prisma } from '../config/prisma.js';
 import { money, toDateOnly } from '../utils/dates.js';
 
-export const toFreezeDto = (f: { id: number; clientMembershipId: number; startDate: Date; endDate: Date; days: number; status: string; createdAt: Date }) => ({
+export const toFreezeDto = (f: {
+  id: number;
+  clientMembershipId: number;
+  startDate: Date;
+  endDate: Date;
+  days: number;
+  status: string;
+  createdAt: Date;
+}) => ({
   id: f.id,
   clientMembershipId: f.clientMembershipId,
   startDate: toDateOnly(f.startDate),
@@ -35,6 +46,9 @@ function toClientMembershipDto(row: ClientMembershipRow, activeBookings: number)
 }
 
 export async function toClientMembershipDtos(rows: ClientMembershipRow[], db: Db = prisma) {
-  const counts = await membershipRepository.activeBookingCounts(rows.map((r) => r.id), db);
+  const counts = await membershipRepository.activeBookingCounts(
+    rows.map((r) => r.id),
+    db,
+  );
   return rows.map((r) => toClientMembershipDto(r, counts.get(r.id) ?? 0));
 }

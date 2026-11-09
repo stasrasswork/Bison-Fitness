@@ -38,7 +38,11 @@ export function errorHandler(err: unknown, req: Request, res: Response, _next: N
 
 function isBodyParserError(err: unknown): boolean {
   const e = err as { type?: string; status?: number } | null;
-  return !!e && (e.type === 'entity.parse.failed' || e.type === 'entity.too.large') && typeof e.status === 'number';
+  return (
+    !!e &&
+    (e.type === 'entity.parse.failed' || e.type === 'entity.too.large') &&
+    typeof e.status === 'number'
+  );
 }
 
 function isConnectionError(err: unknown): boolean {

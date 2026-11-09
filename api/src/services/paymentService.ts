@@ -6,7 +6,9 @@ import { invalidateAfterScheduleChange, invalidateDashboards } from '../cache/in
 import { money } from '../utils/dates.js';
 import { pageResult } from '../utils/pagination.js';
 
-export const paymentInclude = { client: { include: { user: { select: { fullName: true } } } } } satisfies Prisma.PaymentInclude;
+export const paymentInclude = {
+  client: { include: { user: { select: { fullName: true } } } },
+} satisfies Prisma.PaymentInclude;
 type PaymentRow = Prisma.PaymentGetPayload<{ include: typeof paymentInclude }>;
 
 export const toPaymentDto = (p: PaymentRow) => ({
@@ -34,7 +36,13 @@ interface PaymentFilter {
   to?: Date;
 }
 
-async function list(filter: PaymentFilter, sort: PaymentSort, order: 'asc' | 'desc', page: number, pageSize: number) {
+async function list(
+  filter: PaymentFilter,
+  sort: PaymentSort,
+  order: 'asc' | 'desc',
+  page: number,
+  pageSize: number,
+) {
   const where: Prisma.PaymentWhereInput = {
     clientId: filter.clientId,
     status: filter.status,
@@ -69,8 +77,11 @@ export const paymentService = {
     const client = await prisma.client.findUnique({ where: { id: input.clientId } });
     if (!client) throw notFound('Клиент не найден');
     if (input.clientMembershipId) {
-      const cm = await prisma.clientMembership.findUnique({ where: { id: input.clientMembershipId } });
-      if (!cm || cm.clientId !== input.clientId) throw unprocessable('VALIDATION_ERROR', 'Абонемент не найден у этого клиента');
+      const cm = await prisma.clientMembership.findUnique({
+        where: { id: input.clientMembershipId },
+      });
+      if (!cm || cm.clientId !== input.clientId)
+        throw unprocessable('VALIDATION_ERROR', 'Абонемент не найден у этого клиента');
     }
     const status = input.status ?? 'PAID';
     const created = await prisma.payment.create({
@@ -93,9 +104,12 @@ export const paymentService = {
   async payPending(id: number, clientId: number, simulate: 'success' | 'fail') {
     const payment = await prisma.payment.findUnique({ where: { id } });
     if (!payment || payment.clientId !== clientId) throw notFound('Платёж не найден');
-    if (payment.status !== 'PENDING') throw unprocessable('PAYMENT_NOT_PENDING', 'Платёж не ожидает оплаты');
+    if (payment.status !== 'PENDING')
+      throw unprocessable('PAYMENT_NOT_PENDING', 'Платёж не ожидает оплаты');
     if (simulate === 'fail') {
-      throw new AppError(402, 'PAYMENT_FAILED', 'Оплата отклонена банком, попробуйте ещё раз', { paymentId: id });
+      throw new AppError(402, 'PAYMENT_FAILED', 'Оплата отклонена банком, попробуйте ещё раз', {
+        paymentId: id,
+      });
     }
     const updated = await prisma.payment.update({
       where: { id },
@@ -109,17 +123,23 @@ export const paymentService = {
   async refund(id: number) {
     const payment = await prisma.payment.findUnique({ where: { id } });
     if (!payment) throw notFound('Платёж не найден');
-    if (payment.status !== 'PAID') throw unprocessable('REFUND_NOT_ALLOWED', 'Возврат возможен только для оплаченного платежа');
+    if (payment.status !== 'PAID')
+      throw unprocessable('REFUND_NOT_ALLOWED', 'Возврат возможен только для оплаченного платежа');
     const affected = await prisma.$transaction(async (tx) => {
       await tx.payment.update({ where: { id }, data: { status: 'REFUNDED' } });
       if (!payment.clientMembershipId) return [];
-      const cm = await tx.clientMembership.findUnique({ where: { id: payment.clientMembershipId } });
+      const cm = await tx.clientMembership.findUnique({
+        where: { id: payment.clientMembershipId },
+      });
       if (!cm || (cm.status !== 'ACTIVE' && cm.status !== 'FROZEN')) return [];
       await tx.clientMembership.update({ where: { id: cm.id }, data: { status: 'CANCELLED' } });
       return bookingRepository.cancelActive(tx, { clientMembershipId: cm.id });
     });
     await invalidateAfterScheduleChange(...affected);
-    const updated = await prisma.payment.findUniqueOrThrow({ where: { id }, include: paymentInclude });
+    const updated = await prisma.payment.findUniqueOrThrow({
+      where: { id },
+      include: paymentInclude,
+    });
     return toPaymentDto(updated);
   },
 };

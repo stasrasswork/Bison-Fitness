@@ -46,7 +46,12 @@ interface QueryLike<T> {
   refetch: () => unknown;
 }
 
-export function QueryState<T>({ q, children, isEmpty, empty }: {
+export function QueryState<T>({
+  q,
+  children,
+  isEmpty,
+  empty,
+}: {
   q: QueryLike<T>;
   children: (data: T) => ReactNode;
   isEmpty?: (data: T) => boolean;

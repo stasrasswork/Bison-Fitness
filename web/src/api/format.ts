@@ -1,9 +1,28 @@
 const TZ = 'Europe/Minsk';
 
-const dateFmt = new Intl.DateTimeFormat('ru-RU', { timeZone: TZ, day: '2-digit', month: '2-digit', year: 'numeric' });
-const timeFmt = new Intl.DateTimeFormat('ru-RU', { timeZone: TZ, hour: '2-digit', minute: '2-digit' });
-const dayLongFmt = new Intl.DateTimeFormat('ru-RU', { timeZone: TZ, weekday: 'long', day: 'numeric', month: 'long' });
-const isoDayFmt = new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit' });
+const dateFmt = new Intl.DateTimeFormat('ru-RU', {
+  timeZone: TZ,
+  day: '2-digit',
+  month: '2-digit',
+  year: 'numeric',
+});
+const timeFmt = new Intl.DateTimeFormat('ru-RU', {
+  timeZone: TZ,
+  hour: '2-digit',
+  minute: '2-digit',
+});
+const dayLongFmt = new Intl.DateTimeFormat('ru-RU', {
+  timeZone: TZ,
+  weekday: 'long',
+  day: 'numeric',
+  month: 'long',
+});
+const isoDayFmt = new Intl.DateTimeFormat('en-CA', {
+  timeZone: TZ,
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+});
 
 export function fmtDate(value: string | null | undefined): string {
   if (!value) return '-';
@@ -41,7 +60,10 @@ export function fmtMoney(value: string | number): string {
   return n.toLocaleString('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' BYN';
 }
 export function fmtNumber(n: number, digits = 0): string {
-  return n.toLocaleString('ru-RU', { minimumFractionDigits: digits, maximumFractionDigits: digits });
+  return n.toLocaleString('ru-RU', {
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
+  });
 }
 
 export function plural(n: number, one: string, few: string, many: string): string {
@@ -53,24 +75,44 @@ export function plural(n: number, one: string, few: string, many: string): strin
 }
 
 export const ROLE_LABEL: Record<string, string> = {
-  CLIENT: 'Клиент', TRAINER: 'Тренер', ADMIN: 'Администратор', MANAGER: 'Руководитель',
+  CLIENT: 'Клиент',
+  TRAINER: 'Тренер',
+  ADMIN: 'Администратор',
+  MANAGER: 'Руководитель',
 };
 export const MEMBERSHIP_STATUS: Record<string, string> = {
-  ACTIVE: 'Действует', FROZEN: 'Заморожен', EXPIRED: 'Истёк', CANCELLED: 'Отменён',
+  ACTIVE: 'Действует',
+  FROZEN: 'Заморожен',
+  EXPIRED: 'Истёк',
+  CANCELLED: 'Отменён',
 };
 export const WORKOUT_STATUS: Record<string, string> = {
-  SCHEDULED: 'Запланировано', CANCELLED: 'Отменено', COMPLETED: 'Проведено',
+  SCHEDULED: 'Запланировано',
+  CANCELLED: 'Отменено',
+  COMPLETED: 'Проведено',
 };
 export const BOOKING_STATUS: Record<string, string> = { BOOKED: 'Записан', CANCELLED: 'Отменена' };
 export const VISIT_STATUS: Record<string, string> = { ATTENDED: 'Пришёл', MISSED: 'Не пришёл' };
 export const PAYMENT_STATUS: Record<string, string> = {
-  PENDING: 'Ожидает', PAID: 'Оплачен', FAILED: 'Ошибка', REFUNDED: 'Возвращён',
+  PENDING: 'Ожидает',
+  PAID: 'Оплачен',
+  FAILED: 'Ошибка',
+  REFUNDED: 'Возвращён',
 };
 export const PAYMENT_METHOD: Record<string, string> = {
-  CARD_DEMO: 'Карта (демо)', CASH: 'Наличные', TRANSFER: 'Перевод',
+  CARD_DEMO: 'Карта (демо)',
+  CASH: 'Наличные',
+  TRANSFER: 'Перевод',
 };
-export const PAYMENT_PURPOSE: Record<string, string> = { PURCHASE: 'Покупка', RENEWAL: 'Продление' };
-export const FREEZE_STATUS: Record<string, string> = { ACTIVE: 'Идёт', COMPLETED: 'Завершена', CANCELLED: 'Отменена' };
+export const PAYMENT_PURPOSE: Record<string, string> = {
+  PURCHASE: 'Покупка',
+  RENEWAL: 'Продление',
+};
+export const FREEZE_STATUS: Record<string, string> = {
+  ACTIVE: 'Идёт',
+  COMPLETED: 'Завершена',
+  CANCELLED: 'Отменена',
+};
 export const WEEKDAYS_SHORT = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
 export const SETTING_LABEL: Record<string, string> = {
   freeze_max_days: 'Максимальная длительность заморозки, дней',

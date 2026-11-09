@@ -48,29 +48,62 @@ export function PaymentModal({ title, description, amount, onPay, onClose }: Pro
       <p className="muted">{description}</p>
       <p className="pay-amount">К оплате: {fmtMoney(amount)}</p>
       <div className="notice">
-        Демо-режим. Данные карты проверяются только в браузере и на сервер не отправляются. Для имитации выберите исход оплаты.
+        Демо-режим. Данные карты проверяются только в браузере и на сервер не отправляются. Для
+        имитации выберите исход оплаты.
       </div>
       <form className="form" onSubmit={(e) => e.preventDefault()} noValidate autoComplete="off">
         <Field label="Номер карты" error={touched ? errors.card : ''}>
-          <input inputMode="numeric" value={card} onChange={(e) => setCard(e.target.value)} maxLength={19} autoComplete="off" />
+          <input
+            inputMode="numeric"
+            value={card}
+            onChange={(e) => setCard(e.target.value)}
+            maxLength={19}
+            autoComplete="off"
+          />
         </Field>
         <div className="form-row">
           <Field label="Срок действия" error={touched ? errors.expiry : ''}>
-            <input value={expiry} onChange={(e) => setExpiry(e.target.value)} maxLength={5} placeholder="ММ/ГГ" autoComplete="off" />
+            <input
+              value={expiry}
+              onChange={(e) => setExpiry(e.target.value)}
+              maxLength={5}
+              placeholder="ММ/ГГ"
+              autoComplete="off"
+            />
           </Field>
           <Field label="CVC" error={touched ? errors.cvc : ''}>
-            <input inputMode="numeric" value={cvc} onChange={(e) => setCvc(e.target.value)} maxLength={3} autoComplete="off" />
+            <input
+              inputMode="numeric"
+              value={cvc}
+              onChange={(e) => setCvc(e.target.value)}
+              maxLength={3}
+              autoComplete="off"
+            />
           </Field>
         </div>
         <Field label="Владелец карты" error={touched ? errors.holder : ''}>
           <input value={holder} onChange={(e) => setHolder(e.target.value)} autoComplete="off" />
         </Field>
-        {error && <div className="alert alert-error" role="alert">{error}</div>}
+        {error && (
+          <div className="alert alert-error" role="alert">
+            {error}
+          </div>
+        )}
         <div className="form-actions">
-          <button type="button" className="btn btn-secondary" disabled={busy !== null} onClick={() => pay('fail')}>
+          <button
+            type="button"
+            className="btn btn-secondary"
+            disabled={busy !== null}
+            onClick={() => pay('fail')}
+          >
             {busy === 'fail' ? 'Обработка...' : 'Имитировать отказ банка'}
           </button>
-          <button type="button" className="btn btn-primary" disabled={busy !== null} onClick={() => pay('success')}>
+          <button
+            type="button"
+            className="btn btn-primary"
+            disabled={busy !== null}
+            onClick={() => pay('success')}
+          >
             {busy === 'success' ? 'Обработка...' : 'Оплата успешна'}
           </button>
         </div>

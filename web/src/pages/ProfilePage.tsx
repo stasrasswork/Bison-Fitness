@@ -20,7 +20,10 @@ export default function ProfilePage() {
 
   const save = useMutation({
     mutationFn: () => {
-      const body: Record<string, unknown> = { fullName: fullName.trim(), phone: phone.trim() || null };
+      const body: Record<string, unknown> = {
+        fullName: fullName.trim(),
+        phone: phone.trim() || null,
+      };
       if (user?.role === 'CLIENT' && birthDate) body.birthDate = birthDate;
       return api.patch<User>('/auth/me', body);
     },
@@ -33,7 +36,11 @@ export default function ProfilePage() {
   });
 
   const changePw = useMutation({
-    mutationFn: () => api.post('/auth/change-password', { currentPassword: pw.currentPassword, newPassword: pw.newPassword }),
+    mutationFn: () =>
+      api.post('/auth/change-password', {
+        currentPassword: pw.currentPassword,
+        newPassword: pw.newPassword,
+      }),
     onSuccess: () => {
       setPw({ currentPassword: '', newPassword: '', confirm: '' });
       setPwError(null);
@@ -54,7 +61,11 @@ export default function ProfilePage() {
   };
   const submitPw = (e: FormEvent) => {
     e.preventDefault();
-    if (pw.newPassword.length < 8 || !/[A-Za-zА-Яа-я]/.test(pw.newPassword) || !/\d/.test(pw.newPassword)) {
+    if (
+      pw.newPassword.length < 8 ||
+      !/[A-Za-zА-Яа-я]/.test(pw.newPassword) ||
+      !/\d/.test(pw.newPassword)
+    ) {
       setPwError('Новый пароль: не менее 8 символов, буква и цифра');
       return;
     }
@@ -72,26 +83,79 @@ export default function ProfilePage() {
         <section className="card">
           <h2>Личные данные</h2>
           <form className="form" onSubmit={submitProfile} noValidate>
-            <Field label="E-mail"><input value={user.email} disabled /></Field>
-            <Field label="ФИО"><input value={fullName} onChange={(e) => setFullName(e.target.value)} autoComplete="name" /></Field>
-            <Field label="Телефон"><input type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} autoComplete="tel" placeholder="+375291234567" /></Field>
+            <Field label="E-mail">
+              <input value={user.email} disabled />
+            </Field>
+            <Field label="ФИО">
+              <input
+                value={fullName}
+                onChange={(e) => setFullName(e.target.value)}
+                autoComplete="name"
+              />
+            </Field>
+            <Field label="Телефон">
+              <input
+                type="tel"
+                value={phone}
+                onChange={(e) => setPhone(e.target.value)}
+                autoComplete="tel"
+                placeholder="+375291234567"
+              />
+            </Field>
             {user.role === 'CLIENT' && (
               <Field label="Дата рождения" hint="Заполняется, если хотите изменить">
-                <input type="date" value={birthDate} onChange={(e) => setBirthDate(e.target.value)} />
+                <input
+                  type="date"
+                  value={birthDate}
+                  onChange={(e) => setBirthDate(e.target.value)}
+                />
               </Field>
             )}
-            {error && <div className="alert alert-error" role="alert">{error}</div>}
-            <button className="btn btn-primary" type="submit" disabled={save.isPending}>Сохранить</button>
+            {error && (
+              <div className="alert alert-error" role="alert">
+                {error}
+              </div>
+            )}
+            <button className="btn btn-primary" type="submit" disabled={save.isPending}>
+              Сохранить
+            </button>
           </form>
         </section>
         <section className="card">
           <h2>Смена пароля</h2>
           <form className="form" onSubmit={submitPw} noValidate>
-            <Field label="Текущий пароль"><input type="password" autoComplete="current-password" value={pw.currentPassword} onChange={(e) => setPw({ ...pw, currentPassword: e.target.value })} /></Field>
-            <Field label="Новый пароль" hint="Не менее 8 символов, буква и цифра"><input type="password" autoComplete="new-password" value={pw.newPassword} onChange={(e) => setPw({ ...pw, newPassword: e.target.value })} /></Field>
-            <Field label="Повторите новый пароль"><input type="password" autoComplete="new-password" value={pw.confirm} onChange={(e) => setPw({ ...pw, confirm: e.target.value })} /></Field>
-            {pwError && <div className="alert alert-error" role="alert">{pwError}</div>}
-            <button className="btn btn-primary" type="submit" disabled={changePw.isPending}>Изменить пароль</button>
+            <Field label="Текущий пароль">
+              <input
+                type="password"
+                autoComplete="current-password"
+                value={pw.currentPassword}
+                onChange={(e) => setPw({ ...pw, currentPassword: e.target.value })}
+              />
+            </Field>
+            <Field label="Новый пароль" hint="Не менее 8 символов, буква и цифра">
+              <input
+                type="password"
+                autoComplete="new-password"
+                value={pw.newPassword}
+                onChange={(e) => setPw({ ...pw, newPassword: e.target.value })}
+              />
+            </Field>
+            <Field label="Повторите новый пароль">
+              <input
+                type="password"
+                autoComplete="new-password"
+                value={pw.confirm}
+                onChange={(e) => setPw({ ...pw, confirm: e.target.value })}
+              />
+            </Field>
+            {pwError && (
+              <div className="alert alert-error" role="alert">
+                {pwError}
+              </div>
+            )}
+            <button className="btn btn-primary" type="submit" disabled={changePw.isPending}>
+              Изменить пароль
+            </button>
           </form>
         </section>
       </div>

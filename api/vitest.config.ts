@@ -1,6 +1,8 @@
 import { defineConfig } from 'vitest/config';
 
-const testDb = process.env.TEST_DATABASE_URL ?? 'postgresql://bison:bison@localhost:5433/bison_fitness_test?schema=public';
+const testDb =
+  process.env.TEST_DATABASE_URL ??
+  'postgresql://bison:bison@localhost:5433/bison_fitness_test?schema=public';
 const testRedis = process.env.TEST_REDIS_URL ?? 'redis://localhost:6380/1';
 
 export default defineConfig({

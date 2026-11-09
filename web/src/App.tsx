@@ -8,14 +8,33 @@ import MembershipsCatalogPage from './pages/MembershipsCatalogPage';
 import { LoginPage, RegisterPage } from './pages/AuthPages';
 import { ForbiddenPage, NotFoundPage } from './pages/ErrorPages';
 import ProfilePage from './pages/ProfilePage';
-import { MyMembershipsPage, MyBookingsPage, MyVisitsPage, MyPaymentsPage } from './pages/CabinetPages';
+import {
+  MyMembershipsPage,
+  MyBookingsPage,
+  MyVisitsPage,
+  MyPaymentsPage,
+} from './pages/CabinetPages';
 import { TrainerSchedulePage, RosterPage } from './pages/TrainerPages';
 import { ClientsPage, ClientDetailPage } from './pages/AdminClients';
 import { AdminSchedulePage } from './pages/AdminSchedule';
 import { AdminBookingsPage, AdminPaymentsPage } from './pages/AdminOps';
-import { RoomsPage, ServicesPage, WorkoutTypesPage, TrainersPage, MembershipsAdminPage, UsersPage } from './pages/AdminDictionaries';
+import {
+  RoomsPage,
+  ServicesPage,
+  WorkoutTypesPage,
+  TrainersPage,
+  MembershipsAdminPage,
+  UsersPage,
+} from './pages/AdminDictionaries';
 import SettingsPage from './pages/SettingsPage';
-import { SummaryPage, HallLoadPage, TrainerLoadPage, ChurnPage, SalesPage, AttendancePage } from './pages/AnalyticsPages';
+import {
+  SummaryPage,
+  HallLoadPage,
+  TrainerLoadPage,
+  ChurnPage,
+  SalesPage,
+  AttendancePage,
+} from './pages/AnalyticsPages';
 import { Navigate } from 'react-router-dom';
 
 export default function App() {

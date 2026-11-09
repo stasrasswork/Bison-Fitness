@@ -2,6 +2,10 @@
   "name": "bison-fitness-e2e",
   "private": true,
   "type": "module",
-  "scripts": { "test": "node run.mjs" },
-  "devDependencies": { "playwright": "^1.55.0" }
+  "scripts": {
+    "test": "node run.mjs"
+  },
+  "devDependencies": {
+    "playwright": "^1.55.0"
+  }
 }

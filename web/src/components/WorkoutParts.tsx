@@ -17,7 +17,14 @@ export function Seats({ workout }: { workout: Workout }) {
         <span style={{ width: pct + '%' }} />
       </div>
       <span className={workout.free === 0 ? 'seats-text seats-none' : 'seats-text'}>
-        {workout.free === 0 ? 'Мест нет' : 'Свободно ' + workout.free + ' ' + plural(workout.free, 'место', 'места', 'мест') + ' из ' + workout.capacity}
+        {workout.free === 0
+          ? 'Мест нет'
+          : 'Свободно ' +
+            workout.free +
+            ' ' +
+            plural(workout.free, 'место', 'места', 'мест') +
+            ' из ' +
+            workout.capacity}
       </span>
     </div>
   );
@@ -49,7 +56,9 @@ export function WorkoutAction({ workout, bookings }: { workout: Workout; booking
   const book = useMutation({
     mutationFn: () => api.post<Booking>('/bookings', { workoutId: workout.id }),
     onSuccess: () => {
-      toast.success('Вы записаны на занятие «' + workout.type.name + '» ' + fmtDateTime(workout.startTime));
+      toast.success(
+        'Вы записаны на занятие «' + workout.type.name + '» ' + fmtDateTime(workout.startTime),
+      );
       refresh();
     },
     onError: (e) => {
@@ -72,7 +81,11 @@ export function WorkoutAction({ workout, bookings }: { workout: Workout; booking
 
   if (!user) {
     return (
-      <Link className="btn btn-secondary btn-sm" to="/login" state={{ from: '/workouts/' + workout.id }}>
+      <Link
+        className="btn btn-secondary btn-sm"
+        to="/login"
+        state={{ from: '/workouts/' + workout.id }}
+      >
         Войти для записи
       </Link>
     );
@@ -84,7 +97,11 @@ export function WorkoutAction({ workout, bookings }: { workout: Workout; booking
       <>
         <Badge label="Вы записаны" tone="ok" />
         {!started && (
-          <button type="button" className="btn btn-secondary btn-sm" onClick={() => setConfirm(mine)}>
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            onClick={() => setConfirm(mine)}
+          >
             Отменить запись
           </button>
         )}
@@ -92,7 +109,10 @@ export function WorkoutAction({ workout, bookings }: { workout: Workout; booking
           <ConfirmModal
             title="Отмена записи"
             text={
-              'Отменить запись на «' + workout.type.name + '» ' + fmtDateTime(workout.startTime) +
+              'Отменить запись на «' +
+              workout.type.name +
+              '» ' +
+              fmtDateTime(workout.startTime) +
               '? Отмена возможна не позднее чем за 2 часа до начала.'
             }
             confirmLabel="Отменить запись"
@@ -107,7 +127,12 @@ export function WorkoutAction({ workout, bookings }: { workout: Workout; booking
   }
   if (started) return null;
   return (
-    <button type="button" className="btn btn-primary btn-sm" disabled={workout.free === 0 || book.isPending} onClick={() => book.mutate()}>
+    <button
+      type="button"
+      className="btn btn-primary btn-sm"
+      disabled={workout.free === 0 || book.isPending}
+      onClick={() => book.mutate()}
+    >
       {book.isPending ? 'Записываем...' : workout.free === 0 ? 'Мест нет' : 'Записаться'}
     </button>
   );

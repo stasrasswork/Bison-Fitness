@@ -43,11 +43,21 @@ async function parseError(res: Response): Promise<ApiError> {
   try {
     const body = await res.json();
     const err = body?.error;
-    if (err) return new ApiError(res.status, err.code ?? 'ERROR', err.message ?? 'Ошибка запроса', err.details);
+    if (err)
+      return new ApiError(
+        res.status,
+        err.code ?? 'ERROR',
+        err.message ?? 'Ошибка запроса',
+        err.details,
+      );
   } catch {
     /* body is not JSON */
   }
-  return new ApiError(res.status, 'HTTP_' + res.status, 'Не удалось выполнить запрос. Попробуйте позже.');
+  return new ApiError(
+    res.status,
+    'HTTP_' + res.status,
+    'Не удалось выполнить запрос. Попробуйте позже.',
+  );
 }
 
 export function refreshSession(): Promise<boolean> {
@@ -106,7 +116,11 @@ async function rawFetch(path: string, opts: RequestOptions): Promise<Response> {
       body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
     });
   } catch {
-    throw new ApiError(0, 'NETWORK', 'Нет связи с сервером. Проверьте подключение и повторите попытку.');
+    throw new ApiError(
+      0,
+      'NETWORK',
+      'Нет связи с сервером. Проверьте подключение и повторите попытку.',
+    );
   }
 }
 
@@ -129,13 +143,19 @@ async function request<T>(path: string, opts: RequestOptions = {}): Promise<T> {
 
 export const api = {
   get: <T>(path: string, query?: RequestOptions['query']) => request<T>(path, { query }),
-  post: <T>(path: string, body?: unknown, auth = true) => request<T>(path, { method: 'POST', body: body ?? {}, auth }),
+  post: <T>(path: string, body?: unknown, auth = true) =>
+    request<T>(path, { method: 'POST', body: body ?? {}, auth }),
   put: <T>(path: string, body?: unknown) => request<T>(path, { method: 'PUT', body: body ?? {} }),
-  patch: <T>(path: string, body?: unknown) => request<T>(path, { method: 'PATCH', body: body ?? {} }),
+  patch: <T>(path: string, body?: unknown) =>
+    request<T>(path, { method: 'PATCH', body: body ?? {} }),
   del: <T>(path: string) => request<T>(path, { method: 'DELETE' }),
 };
 
-export async function downloadFile(path: string, query: RequestOptions['query'], fallbackName: string): Promise<void> {
+export async function downloadFile(
+  path: string,
+  query: RequestOptions['query'],
+  fallbackName: string,
+): Promise<void> {
   const res = await send(path, { query });
   if (!res.ok) throw await parseError(res);
   const blob = await res.blob();

@@ -14,7 +14,8 @@ export function createApiRouter(): Router {
     limit: env.RATE_LIMIT_LOGIN_MAX,
     standardHeaders: 'draft-7',
     legacyHeaders: false,
-    handler: (_req, _res, next) => next(new AppError(429, 'TOO_MANY_REQUESTS', 'Слишком много попыток входа. Повторите позже')),
+    handler: (_req, _res, next) =>
+      next(new AppError(429, 'TOO_MANY_REQUESTS', 'Слишком много попыток входа. Повторите позже')),
   });
 
   router.get('/health', healthController.health);

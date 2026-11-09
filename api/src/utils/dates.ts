@@ -47,7 +47,12 @@ export function isoWeekLabel(monday: Date): string {
   return `${year}-${String(week).padStart(2, '0')}`;
 }
 
-export function weekRange(anyDate: Date): { monday: Date; fromInstant: Date; toInstant: Date; label: string } {
+export function weekRange(anyDate: Date): {
+  monday: Date;
+  fromInstant: Date;
+  toInstant: Date;
+  label: string;
+} {
   const monday = weekMonday(anyDate);
   return {
     monday,

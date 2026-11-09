@@ -1,5 +1,5 @@
 import { Prisma } from '@prisma/client';
-import { prisma, } from '../config/prisma.js';
+import { prisma } from '../config/prisma.js';
 
 export interface WorkoutRow {
   id: number;
@@ -46,12 +46,17 @@ export interface WorkoutFilter {
 
 export const workoutRepository = {
   async list(f: WorkoutFilter): Promise<WorkoutRow[]> {
-    const conds: Prisma.Sql[] = [Prisma.sql`w."start_time" >= ${f.from}`, Prisma.sql`w."start_time" < ${f.to}`];
+    const conds: Prisma.Sql[] = [
+      Prisma.sql`w."start_time" >= ${f.from}`,
+      Prisma.sql`w."start_time" < ${f.to}`,
+    ];
     if (f.typeId) conds.push(Prisma.sql`w."type_id" = ${f.typeId}`);
     if (f.trainerId) conds.push(Prisma.sql`w."trainer_id" = ${f.trainerId}`);
     if (f.roomId) conds.push(Prisma.sql`w."room_id" = ${f.roomId}`);
     if (f.status) conds.push(Prisma.sql`w."status" = ${f.status}::"WorkoutStatus"`);
-    return prisma.$queryRaw<WorkoutRow[]>(Prisma.sql`${SELECT} WHERE ${Prisma.join(conds, ' AND ')} ORDER BY w."start_time", w."id"`);
+    return prisma.$queryRaw<WorkoutRow[]>(
+      Prisma.sql`${SELECT} WHERE ${Prisma.join(conds, ' AND ')} ORDER BY w."start_time", w."id"`,
+    );
   },
 
   async getById(id: number): Promise<WorkoutRow | null> {
@@ -61,7 +66,9 @@ export const workoutRepository = {
 
   async getByIds(ids: number[]): Promise<WorkoutRow[]> {
     if (ids.length === 0) return [];
-    return prisma.$queryRaw<WorkoutRow[]>(Prisma.sql`${SELECT} WHERE w."id" IN (${Prisma.join(ids)}) ORDER BY w."start_time", w."id"`);
+    return prisma.$queryRaw<WorkoutRow[]>(
+      Prisma.sql`${SELECT} WHERE w."id" IN (${Prisma.join(ids)}) ORDER BY w."start_time", w."id"`,
+    );
   },
 
   async trainerWorkouts(trainerId: number, from: Date, to: Date, skip: number, take: number) {

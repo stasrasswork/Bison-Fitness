@@ -3,7 +3,15 @@ import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../api/client';
 import type { Workout } from '../api/types';
-import { addDaysIso, fmtDate, fmtTime, isoDay, mondayOf, todayIso, WORKOUT_STATUS } from '../api/format';
+import {
+  addDaysIso,
+  fmtDate,
+  fmtTime,
+  isoDay,
+  mondayOf,
+  todayIso,
+  WORKOUT_STATUS,
+} from '../api/format';
 import { DataTable } from '../components/DataTable';
 import { Empty, errorText, QueryState } from '../components/States';
 import { Badge, ConfirmModal, Field, Modal, PageHeader } from '../components/ui';
@@ -15,7 +23,15 @@ function toIso(day: string, time: string): string {
   return new Date(day + 'T' + time + ':00+03:00').toISOString();
 }
 
-function WorkoutForm({ workout, onClose, onSaved }: { workout: Workout | null; onClose: () => void; onSaved: () => void }) {
+function WorkoutForm({
+  workout,
+  onClose,
+  onSaved,
+}: {
+  workout: Workout | null;
+  onClose: () => void;
+  onSaved: () => void;
+}) {
   const toast = useToast();
   const { types, trainers, rooms } = useCatalogLists();
   const [typeId, setTypeId] = useState(workout ? String(workout.type.id) : '');
@@ -30,8 +46,11 @@ function WorkoutForm({ workout, onClose, onSaved }: { workout: Workout | null; o
   const save = useMutation({
     mutationFn: () => {
       const body: Record<string, unknown> = {
-        typeId: Number(typeId), roomId: Number(roomId), trainerId: Number(trainerId),
-        startTime: toIso(day, start), endTime: toIso(day, end),
+        typeId: Number(typeId),
+        roomId: Number(roomId),
+        trainerId: Number(trainerId),
+        startTime: toIso(day, start),
+        endTime: toIso(day, end),
       };
       if (capacity.trim()) body.capacity = Number(capacity);
       return workout ? api.patch('/workouts/' + workout.id, body) : api.post('/workouts', body);
@@ -48,7 +67,8 @@ function WorkoutForm({ workout, onClose, onSaved }: { workout: Workout | null; o
     if (!typeId || !roomId || !trainerId) return setError('Выберите тип, зал и тренера');
     if (!day || !start || !end) return setError('Укажите дату и время');
     if (end <= start) return setError('Время окончания должно быть позже времени начала');
-    if (capacity.trim() && (!Number.isInteger(Number(capacity)) || Number(capacity) < 1)) return setError('Вместимость - целое число не меньше 1');
+    if (capacity.trim() && (!Number.isInteger(Number(capacity)) || Number(capacity) < 1))
+      return setError('Вместимость - целое число не меньше 1');
     setError(null);
     save.mutate();
   };
@@ -59,35 +79,66 @@ function WorkoutForm({ workout, onClose, onSaved }: { workout: Workout | null; o
         <Field label="Тип тренировки">
           <select value={typeId} onChange={(e) => setTypeId(e.target.value)}>
             <option value="">Выберите...</option>
-            {types.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+            {types.map((t) => (
+              <option key={t.id} value={t.id}>
+                {t.name}
+              </option>
+            ))}
           </select>
         </Field>
         <div className="form-row">
           <Field label="Зал">
             <select value={roomId} onChange={(e) => setRoomId(e.target.value)}>
               <option value="">Выберите...</option>
-              {rooms.map((r) => <option key={r.id} value={r.id}>{r.name} ({r.capacity})</option>)}
+              {rooms.map((r) => (
+                <option key={r.id} value={r.id}>
+                  {r.name} ({r.capacity})
+                </option>
+              ))}
             </select>
           </Field>
           <Field label="Тренер">
             <select value={trainerId} onChange={(e) => setTrainerId(e.target.value)}>
               <option value="">Выберите...</option>
-              {trainers.map((t) => <option key={t.id} value={t.id}>{t.fullName}</option>)}
+              {trainers.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.fullName}
+                </option>
+              ))}
             </select>
           </Field>
         </div>
-        <Field label="Дата"><input type="date" value={day} onChange={(e) => setDay(e.target.value)} /></Field>
+        <Field label="Дата">
+          <input type="date" value={day} onChange={(e) => setDay(e.target.value)} />
+        </Field>
         <div className="form-row">
-          <Field label="Начало"><input type="time" value={start} onChange={(e) => setStart(e.target.value)} /></Field>
-          <Field label="Окончание"><input type="time" value={end} onChange={(e) => setEnd(e.target.value)} /></Field>
+          <Field label="Начало">
+            <input type="time" value={start} onChange={(e) => setStart(e.target.value)} />
+          </Field>
+          <Field label="Окончание">
+            <input type="time" value={end} onChange={(e) => setEnd(e.target.value)} />
+          </Field>
         </div>
         <Field label="Вместимость" hint="Если не указана, берётся вместимость зала">
-          <input type="number" min={1} value={capacity} onChange={(e) => setCapacity(e.target.value)} />
+          <input
+            type="number"
+            min={1}
+            value={capacity}
+            onChange={(e) => setCapacity(e.target.value)}
+          />
         </Field>
-        {error && <div className="alert alert-error" role="alert">{error}</div>}
+        {error && (
+          <div className="alert alert-error" role="alert">
+            {error}
+          </div>
+        )}
         <div className="form-actions">
-          <button type="button" className="btn btn-secondary" onClick={onClose}>Отмена</button>
-          <button type="submit" className="btn btn-primary" disabled={save.isPending}>{workout ? 'Сохранить' : 'Создать'}</button>
+          <button type="button" className="btn btn-secondary" onClick={onClose}>
+            Отмена
+          </button>
+          <button type="submit" className="btn btn-primary" disabled={save.isPending}>
+            {workout ? 'Сохранить' : 'Создать'}
+          </button>
         </div>
       </form>
     </Modal>
@@ -131,32 +182,75 @@ export function AdminSchedulePage() {
       <PageHeader
         title="Редактор расписания"
         subtitle="Создание, изменение и отмена занятий. Сервер не допустит пересечения занятий в одном зале и у одного тренера."
-        actions={<button type="button" className="btn btn-primary" onClick={() => setEditing(null)}>Создать занятие</button>}
+        actions={
+          <button type="button" className="btn btn-primary" onClick={() => setEditing(null)}>
+            Создать занятие
+          </button>
+        }
       />
       <section className="filters">
-        <label><span className="field-label">Дата недели</span><input type="date" value={date} onChange={(e) => e.target.value && setDate(e.target.value)} /></label>
+        <label>
+          <span className="field-label">Дата недели</span>
+          <input
+            type="date"
+            value={date}
+            onChange={(e) => e.target.value && setDate(e.target.value)}
+          />
+        </label>
         <label>
           <span className="field-label">Зал</span>
           <select value={roomId} onChange={(e) => setRoomId(e.target.value)}>
             <option value="">Все залы</option>
-            {rooms.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
+            {rooms.map((r) => (
+              <option key={r.id} value={r.id}>
+                {r.name}
+              </option>
+            ))}
           </select>
         </label>
         <label>
           <span className="field-label">Тренер</span>
           <select value={trainerId} onChange={(e) => setTrainerId(e.target.value)}>
             <option value="">Все тренеры</option>
-            {trainers.map((t) => <option key={t.id} value={t.id}>{t.fullName}</option>)}
+            {trainers.map((t) => (
+              <option key={t.id} value={t.id}>
+                {t.fullName}
+              </option>
+            ))}
           </select>
         </label>
       </section>
       <div className="period-nav">
-        <button type="button" className="btn btn-secondary btn-sm" onClick={() => setDate(addDaysIso(date, -7))}>Предыдущая неделя</button>
-        <strong>{fmtDate(weekStart)} - {fmtDate(addDaysIso(weekStart, 6))}</strong>
-        <button type="button" className="btn btn-secondary btn-sm" onClick={() => setDate(todayIso())}>Текущая</button>
-        <button type="button" className="btn btn-secondary btn-sm" onClick={() => setDate(addDaysIso(date, 7))}>Следующая неделя</button>
+        <button
+          type="button"
+          className="btn btn-secondary btn-sm"
+          onClick={() => setDate(addDaysIso(date, -7))}
+        >
+          Предыдущая неделя
+        </button>
+        <strong>
+          {fmtDate(weekStart)} - {fmtDate(addDaysIso(weekStart, 6))}
+        </strong>
+        <button
+          type="button"
+          className="btn btn-secondary btn-sm"
+          onClick={() => setDate(todayIso())}
+        >
+          Текущая
+        </button>
+        <button
+          type="button"
+          className="btn btn-secondary btn-sm"
+          onClick={() => setDate(addDaysIso(date, 7))}
+        >
+          Следующая неделя
+        </button>
       </div>
-      <QueryState q={q} isEmpty={(d) => d.items.length === 0} empty={<Empty title="На этой неделе занятий нет">Создайте занятие кнопкой выше.</Empty>}>
+      <QueryState
+        q={q}
+        isEmpty={(d) => d.items.length === 0}
+        empty={<Empty title="На этой неделе занятий нет">Создайте занятие кнопкой выше.</Empty>}
+      >
         {(d) => (
           <DataTable
             rows={d.items}
@@ -167,15 +261,40 @@ export function AdminSchedulePage() {
               { header: 'Занятие', render: (w) => w.type.name },
               { header: 'Зал', render: (w) => w.room.name },
               { header: 'Тренер', render: (w) => w.trainer.fullName },
-              { header: 'Записано', className: 'num', render: (w) => w.booked + ' / ' + w.capacity },
-              { header: 'Статус', render: (w) => <Badge status={w.status} label={WORKOUT_STATUS[w.status]} /> },
+              {
+                header: 'Записано',
+                className: 'num',
+                render: (w) => w.booked + ' / ' + w.capacity,
+              },
+              {
+                header: 'Статус',
+                render: (w) => <Badge status={w.status} label={WORKOUT_STATUS[w.status]} />,
+              },
               {
                 header: 'Действия',
                 render: (w) => (
                   <div className="row-actions">
-                    <Link className="btn btn-secondary btn-sm" to={'/admin/workouts/' + w.id}>Записи</Link>
-                    {w.status === 'SCHEDULED' && <button type="button" className="btn btn-secondary btn-sm" onClick={() => setEditing(w)}>Изменить</button>}
-                    {w.status === 'SCHEDULED' && <button type="button" className="btn btn-danger-outline btn-sm" onClick={() => setCancelFor(w)}>Отменить</button>}
+                    <Link className="btn btn-secondary btn-sm" to={'/admin/workouts/' + w.id}>
+                      Записи
+                    </Link>
+                    {w.status === 'SCHEDULED' && (
+                      <button
+                        type="button"
+                        className="btn btn-secondary btn-sm"
+                        onClick={() => setEditing(w)}
+                      >
+                        Изменить
+                      </button>
+                    )}
+                    {w.status === 'SCHEDULED' && (
+                      <button
+                        type="button"
+                        className="btn btn-danger-outline btn-sm"
+                        onClick={() => setCancelFor(w)}
+                      >
+                        Отменить
+                      </button>
+                    )}
                   </div>
                 ),
               },
@@ -196,7 +315,15 @@ export function AdminSchedulePage() {
       {cancelFor && (
         <ConfirmModal
           title="Отмена занятия"
-          text={'Отменить занятие «' + cancelFor.type.name + '» ' + fmtDate(cancelFor.startTime) + ' ' + timeRange(cancelFor) + '? Записи клиентов будут отменены.'}
+          text={
+            'Отменить занятие «' +
+            cancelFor.type.name +
+            '» ' +
+            fmtDate(cancelFor.startTime) +
+            ' ' +
+            timeRange(cancelFor) +
+            '? Записи клиентов будут отменены.'
+          }
           confirmLabel="Отменить занятие"
           danger
           busy={cancel.isPending}

@@ -2,7 +2,12 @@ import { prisma } from '../config/prisma.js';
 import { settingsService } from './settingsService.js';
 import { cached, TTL, type CacheStatus } from '../cache/cache.js';
 import { dashKey } from '../cache/invalidation.js';
-import { analyticsRepository as repo, type ChurnSort, type GroupUnit, type TrainerSort } from '../repositories/analyticsRepository.js';
+import {
+  analyticsRepository as repo,
+  type ChurnSort,
+  type GroupUnit,
+  type TrainerSort,
+} from '../repositories/analyticsRepository.js';
 import { addDays, minskDayStart, parseDateOnly, toDateOnly } from '../utils/dates.js';
 import { toCsv } from '../utils/csv.js';
 
@@ -16,7 +21,8 @@ export interface Analysed<T> {
   cache: CacheStatus;
 }
 
-const pct = (num: number, den: number): number => (den > 0 ? Math.round((1000 * num) / den) / 10 : 0);
+const pct = (num: number, den: number): number =>
+  den > 0 ? Math.round((1000 * num) / den) / 10 : 0;
 const period = (r: RangeParams) => ({
   fromInstant: minskDayStart(parseDateOnly(r.from)),
   toInstant: minskDayStart(addDays(parseDateOnly(r.to), 1)),
@@ -24,10 +30,19 @@ const period = (r: RangeParams) => ({
 
 async function hallLoadData(r: RangeParams, roomId?: number) {
   const cells = await repo.hallCells(period(r), roomId);
-  const rooms = await prisma.room.findMany({ where: roomId ? { id: roomId } : {}, orderBy: { name: 'asc' } });
+  const rooms = await prisma.room.findMany({
+    where: roomId ? { id: roomId } : {},
+    orderBy: { name: 'asc' },
+  });
 
-  const heat = new Map<string, { weekday: number; hour: number; bookedSeats: number; totalCapacity: number }>();
-  const perRoom = new Map<number, { workoutsCount: number; bookedSeats: number; totalCapacity: number }>();
+  const heat = new Map<
+    string,
+    { weekday: number; hour: number; bookedSeats: number; totalCapacity: number }
+  >();
+  const perRoom = new Map<
+    number,
+    { workoutsCount: number; bookedSeats: number; totalCapacity: number }
+  >();
   for (const c of cells) {
     const weekday = ((parseDateOnly(c.day).getUTCDay() + 6) % 7) + 1;
     const hk = `${weekday}:${c.hour}`;
@@ -57,7 +72,12 @@ async function hallLoadData(r: RangeParams, roomId?: number) {
     })),
     rooms: rooms.map((room) => {
       const a = perRoom.get(room.id) ?? { workoutsCount: 0, bookedSeats: 0, totalCapacity: 0 };
-      return { roomId: room.id, roomName: room.name, ...a, loadPct: pct(a.bookedSeats, a.totalCapacity) };
+      return {
+        roomId: room.id,
+        roomName: room.name,
+        ...a,
+        loadPct: pct(a.bookedSeats, a.totalCapacity),
+      };
     }),
   };
 }
@@ -104,36 +124,78 @@ async function churnData(asOf: string, months: number, sort: ChurnSort, order: '
       totalPaid: c.total_paid,
       reason: c.reason,
     })),
-    byMonth: byMonth.map((m) => ({ month: m.month, asOf: m.as_of, churned: m.churned, total: m.total, ratePct: pct(m.churned, m.total) })),
+    byMonth: byMonth.map((m) => ({
+      month: m.month,
+      asOf: m.as_of,
+      churned: m.churned,
+      total: m.total,
+      ratePct: pct(m.churned, m.total),
+    })),
   };
 }
 
 async function salesData(r: RangeParams, unit: GroupUnit) {
   const p = period(r);
-  const [totals, series, byMembership, byMethod] = await Promise.all([repo.salesTotals(p), repo.salesSeries(p, unit), repo.salesByMembership(p), repo.salesByMethod(p)]);
+  const [totals, series, byMembership, byMethod] = await Promise.all([
+    repo.salesTotals(p),
+    repo.salesSeries(p, unit),
+    repo.salesByMembership(p),
+    repo.salesByMethod(p),
+  ]);
   const t = totals[0];
   return {
     from: r.from,
     to: r.to,
-    totals: { revenue: t.revenue, paymentsCount: t.payments_count, refunded: t.refunded, refundedAmount: t.refunded_amount },
+    totals: {
+      revenue: t.revenue,
+      paymentsCount: t.payments_count,
+      refunded: t.refunded,
+      refundedAmount: t.refunded_amount,
+    },
     series: series.map((s) => ({ period: s.period, revenue: s.revenue, count: s.count })),
-    byMembership: byMembership.map((m) => ({ membershipId: m.membership_id, name: m.name, count: m.count, revenue: m.revenue })),
+    byMembership: byMembership.map((m) => ({
+      membershipId: m.membership_id,
+      name: m.name,
+      count: m.count,
+      revenue: m.revenue,
+    })),
     byMethod: byMethod.map((m) => ({ method: m.method, count: m.count, revenue: m.revenue })),
   };
 }
 
 async function attendanceData(r: RangeParams, unit: GroupUnit) {
   const p = period(r);
-  const [series, byType] = await Promise.all([repo.attendanceSeries(p, unit), repo.attendanceByType(p)]);
-  const sum = (key: 'bookings' | 'attended' | 'missed' | 'unmarked') => series.reduce((acc, s) => acc + s[key], 0);
+  const [series, byType] = await Promise.all([
+    repo.attendanceSeries(p, unit),
+    repo.attendanceByType(p),
+  ]);
+  const sum = (key: 'bookings' | 'attended' | 'missed' | 'unmarked') =>
+    series.reduce((acc, s) => acc + s[key], 0);
   const attended = sum('attended');
   const missed = sum('missed');
   return {
     from: r.from,
     to: r.to,
-    totals: { bookings: sum('bookings'), attended, missed, unmarked: sum('unmarked'), attendanceRatePct: pct(attended, attended + missed) },
-    series: series.map((s) => ({ period: s.period, bookings: s.bookings, attended: s.attended, missed: s.missed })),
-    byType: byType.map((t) => ({ typeId: t.type_id, name: t.name, bookings: t.bookings, attended: t.attended, missed: t.missed })),
+    totals: {
+      bookings: sum('bookings'),
+      attended,
+      missed,
+      unmarked: sum('unmarked'),
+      attendanceRatePct: pct(attended, attended + missed),
+    },
+    series: series.map((s) => ({
+      period: s.period,
+      bookings: s.bookings,
+      attended: s.attended,
+      missed: s.missed,
+    })),
+    byType: byType.map((t) => ({
+      typeId: t.type_id,
+      name: t.name,
+      bookings: t.bookings,
+      attended: t.attended,
+      missed: t.missed,
+    })),
   };
 }
 
@@ -169,20 +231,30 @@ async function summaryData(r: RangeParams, asOf: string) {
 }
 
 export const analyticsService = {
-  hallLoad: (r: RangeParams, roomId?: number): Promise<Analysed<Awaited<ReturnType<typeof hallLoadData>>>> =>
+  hallLoad: (
+    r: RangeParams,
+    roomId?: number,
+  ): Promise<Analysed<Awaited<ReturnType<typeof hallLoadData>>>> =>
     wrap(dashKey('hall-load', r.from, r.to, roomId), TTL.dashboard, () => hallLoadData(r, roomId)),
 
   trainerLoad: (r: RangeParams, sort: TrainerSort, order: 'asc' | 'desc') =>
-    wrap(dashKey('trainer-load', r.from, r.to, sort, order), TTL.dashboard, () => trainerLoadData(r, sort, order)),
+    wrap(dashKey('trainer-load', r.from, r.to, sort, order), TTL.dashboard, () =>
+      trainerLoadData(r, sort, order),
+    ),
 
   churn: (asOf: string, months: number, sort: ChurnSort, order: 'asc' | 'desc') =>
-    wrap(dashKey('churn', asOf, months, sort, order), TTL.churn, () => churnData(asOf, months, sort, order)),
+    wrap(dashKey('churn', asOf, months, sort, order), TTL.churn, () =>
+      churnData(asOf, months, sort, order),
+    ),
 
-  sales: (r: RangeParams, unit: GroupUnit) => wrap(dashKey('sales', r.from, r.to, unit), TTL.dashboard, () => salesData(r, unit)),
+  sales: (r: RangeParams, unit: GroupUnit) =>
+    wrap(dashKey('sales', r.from, r.to, unit), TTL.dashboard, () => salesData(r, unit)),
 
-  attendance: (r: RangeParams, unit: GroupUnit) => wrap(dashKey('attendance', r.from, r.to, unit), TTL.dashboard, () => attendanceData(r, unit)),
+  attendance: (r: RangeParams, unit: GroupUnit) =>
+    wrap(dashKey('attendance', r.from, r.to, unit), TTL.dashboard, () => attendanceData(r, unit)),
 
-  summary: (r: RangeParams, asOf: string) => wrap(dashKey('summary', r.from, r.to, asOf), TTL.dashboard, () => summaryData(r, asOf)),
+  summary: (r: RangeParams, asOf: string) =>
+    wrap(dashKey('summary', r.from, r.to, asOf), TTL.dashboard, () => summaryData(r, asOf)),
 };
 
 async function wrap<T>(key: string, ttl: number, loader: () => Promise<T>): Promise<Analysed<T>> {
@@ -194,7 +266,14 @@ export const csvBuilders = {
   hallLoad(d: Awaited<ReturnType<typeof hallLoadData>>, roomNames: Map<number, string>): string {
     return toCsv(
       ['room', 'day', 'hour', 'bookedSeats', 'totalCapacity', 'loadPct'],
-      d.days.map((c) => [roomNames.get(c.roomId) ?? c.roomId, c.day, c.hour, c.bookedSeats, c.totalCapacity, c.loadPct]),
+      d.days.map((c) => [
+        roomNames.get(c.roomId) ?? c.roomId,
+        c.day,
+        c.hour,
+        c.bookedSeats,
+        c.totalCapacity,
+        c.loadPct,
+      ]),
     );
   },
   trainerLoad(d: Awaited<ReturnType<typeof trainerLoadData>>): string {
@@ -205,14 +284,42 @@ export const csvBuilders = {
   },
   churn(d: Awaited<ReturnType<typeof churnData>>): string {
     return toCsv(
-      ['clientId', 'fullName', 'email', 'phone', 'lastVisitAt', 'daysSinceVisit', 'lastMembershipEnd', 'lastMembershipName', 'totalPaid', 'reason'],
-      d.items.map((c) => [c.clientId, c.fullName, c.email, c.phone, c.lastVisitAt, c.daysSinceVisit, c.lastMembershipEnd, c.lastMembershipName, c.totalPaid, c.reason]),
+      [
+        'clientId',
+        'fullName',
+        'email',
+        'phone',
+        'lastVisitAt',
+        'daysSinceVisit',
+        'lastMembershipEnd',
+        'lastMembershipName',
+        'totalPaid',
+        'reason',
+      ],
+      d.items.map((c) => [
+        c.clientId,
+        c.fullName,
+        c.email,
+        c.phone,
+        c.lastVisitAt,
+        c.daysSinceVisit,
+        c.lastMembershipEnd,
+        c.lastMembershipName,
+        c.totalPaid,
+        c.reason,
+      ]),
     );
   },
   sales(d: Awaited<ReturnType<typeof salesData>>): string {
-    return toCsv(['period', 'revenue', 'count'], d.series.map((s) => [s.period, s.revenue, s.count]));
+    return toCsv(
+      ['period', 'revenue', 'count'],
+      d.series.map((s) => [s.period, s.revenue, s.count]),
+    );
   },
   attendance(d: Awaited<ReturnType<typeof attendanceData>>): string {
-    return toCsv(['period', 'bookings', 'attended', 'missed'], d.series.map((s) => [s.period, s.bookings, s.attended, s.missed]));
+    return toCsv(
+      ['period', 'bookings', 'attended', 'missed'],
+      d.series.map((s) => [s.period, s.bookings, s.attended, s.missed]),
+    );
   },
 };

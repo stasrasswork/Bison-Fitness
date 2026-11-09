@@ -7,7 +7,10 @@ import { addDays, todayUtc, minskDayStart } from '../utils/dates.js';
 import { unprocessable } from '../errors.js';
 
 const idParam = z.object({ id: z.coerce.number().int().positive() });
-const dateOnly = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Ожидается дата YYYY-MM-DD').refine((s) => !Number.isNaN(Date.parse(s)), 'Некорректная дата');
+const dateOnly = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, 'Ожидается дата YYYY-MM-DD')
+  .refine((s) => !Number.isNaN(Date.parse(s)), 'Некорректная дата');
 const instant = z.iso.datetime({ offset: true }).transform((s) => new Date(s));
 const posInt = z.coerce.number().int().positive();
 
@@ -38,7 +41,8 @@ const trainerQuery = paginationSchema.extend({ from: instant.optional(), to: ins
 export const workoutController = {
   async list(req: Request, res: Response) {
     const q = parse(listQuery, req.query);
-    if ((q.from && !q.to) || (!q.from && q.to)) throw unprocessable('VALIDATION_ERROR', 'Параметры from и to задаются вместе');
+    if ((q.from && !q.to) || (!q.from && q.to))
+      throw unprocessable('VALIDATION_ERROR', 'Параметры from и to задаются вместе');
     const result = await workoutService.schedule(q);
     res.set('X-Cache', result.cache);
     res.json({ items: result.items, meta: result.meta });
@@ -48,11 +52,14 @@ export const workoutController = {
   },
   async create(req: Request, res: Response) {
     const body = parse(workoutBase, req.body);
-    if (body.endTime.getTime() <= body.startTime.getTime()) throw unprocessable('VALIDATION_ERROR', 'Время окончания должно быть позже времени начала');
+    if (body.endTime.getTime() <= body.startTime.getTime())
+      throw unprocessable('VALIDATION_ERROR', 'Время окончания должно быть позже времени начала');
     res.status(201).json(await workoutService.create(body));
   },
   async update(req: Request, res: Response) {
-    res.json(await workoutService.update(parse(idParam, req.params).id, parse(workoutUpdate, req.body)));
+    res.json(
+      await workoutService.update(parse(idParam, req.params).id, parse(workoutUpdate, req.body)),
+    );
   },
   async cancel(req: Request, res: Response) {
     res.json(await workoutService.cancel(parse(idParam, req.params).id));
@@ -68,6 +75,8 @@ export const workoutController = {
     const q = parse(trainerQuery, req.query);
     const from = q.from ?? minskDayStart(todayUtc());
     const to = q.to ?? addDays(from, 14);
-    res.json(await workoutService.trainerSchedule(req.user!.trainerId!, from, to, q.page, q.pageSize));
+    res.json(
+      await workoutService.trainerSchedule(req.user!.trainerId!, from, to, q.page, q.pageSize),
+    );
   },
 };

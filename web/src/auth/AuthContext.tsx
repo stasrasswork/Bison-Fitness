@@ -1,13 +1,33 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { api, getStoredRefresh, refreshSession, setSessionLostHandler, storeTokens, type AuthResponse } from '../api/client';
+import {
+  api,
+  getStoredRefresh,
+  refreshSession,
+  setSessionLostHandler,
+  storeTokens,
+  type AuthResponse,
+} from '../api/client';
 import type { Role, User } from '../api/types';
 
 interface AuthState {
   user: User | null;
   loading: boolean;
   login: (email: string, password: string) => Promise<User>;
-  register: (data: { email: string; password: string; fullName: string; phone?: string }) => Promise<User>;
+  register: (data: {
+    email: string;
+    password: string;
+    fullName: string;
+    phone?: string;
+  }) => Promise<User>;
   logout: () => Promise<void>;
   setUser: (user: User) => void;
 }
@@ -44,15 +64,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  const applyAuth = useCallback((res: AuthResponse) => {
-    storeTokens(res.accessToken, res.refreshToken);
-    queryClient.clear();
-    setUser(res.user);
-    return res.user;
-  }, [queryClient]);
+  const applyAuth = useCallback(
+    (res: AuthResponse) => {
+      storeTokens(res.accessToken, res.refreshToken);
+      queryClient.clear();
+      setUser(res.user);
+      return res.user;
+    },
+    [queryClient],
+  );
 
   const login = useCallback(
-    async (email: string, password: string) => applyAuth(await api.post<AuthResponse>('/auth/login', { email, password }, false)),
+    async (email: string, password: string) =>
+      applyAuth(await api.post<AuthResponse>('/auth/login', { email, password }, false)),
     [applyAuth],
   );
   const register = useCallback(
@@ -72,7 +96,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(null);
   }, [queryClient]);
 
-  const value = useMemo(() => ({ user, loading, login, register, logout, setUser }), [user, loading, login, register, logout]);
+  const value = useMemo(
+    () => ({ user, loading, login, register, logout, setUser }),
+    [user, loading, login, register, logout],
+  );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
@@ -95,15 +122,21 @@ const PROTECTED_SECTIONS: { prefix: string; roles: Role[] }[] = [
 /** Whether the role may open the path (ignoring query/hash). Public paths are open to everyone. */
 export function canAccessPath(path: string, role: Role): boolean {
   const pathname = path.split(/[?#]/)[0];
-  const section = PROTECTED_SECTIONS.find((s) => pathname === s.prefix || pathname.startsWith(s.prefix + '/'));
+  const section = PROTECTED_SECTIONS.find(
+    (s) => pathname === s.prefix || pathname.startsWith(s.prefix + '/'),
+  );
   return !section || section.roles.includes(role);
 }
 
 export function homePathFor(role: Role): string {
   switch (role) {
-    case 'CLIENT': return '/cabinet/memberships';
-    case 'TRAINER': return '/trainer';
-    case 'ADMIN': return '/analytics/summary';
-    case 'MANAGER': return '/analytics/summary';
+    case 'CLIENT':
+      return '/cabinet/memberships';
+    case 'TRAINER':
+      return '/trainer';
+    case 'ADMIN':
+      return '/analytics/summary';
+    case 'MANAGER':
+      return '/analytics/summary';
   }
 }

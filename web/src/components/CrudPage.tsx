@@ -49,7 +49,8 @@ function validate(fields: FieldDef[], values: FormValues, isEdit: boolean): Reco
     if (f.on === 'edit' && !isEdit) continue;
     const v = values[f.name];
     if (f.type === 'multi') {
-      if (f.required && (!Array.isArray(v) || v.length === 0)) errs[f.name] = 'Выберите хотя бы один вариант';
+      if (f.required && (!Array.isArray(v) || v.length === 0))
+        errs[f.name] = 'Выберите хотя бы один вариант';
       continue;
     }
     if (f.type === 'checkbox') continue;
@@ -59,19 +60,32 @@ function validate(fields: FieldDef[], values: FormValues, isEdit: boolean): Reco
       continue;
     }
     if (!s) continue;
-    if (f.type === 'email' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s)) errs[f.name] = 'Введите корректный e-mail';
+    if (f.type === 'email' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s))
+      errs[f.name] = 'Введите корректный e-mail';
     if (f.type === 'number') {
       const n = Number(s);
       if (Number.isNaN(n)) errs[f.name] = 'Введите число';
       else if (f.min !== undefined && n < f.min) errs[f.name] = 'Не меньше ' + f.min;
     }
-    if (f.type === 'password' && (s.length < 8 || !/[A-Za-zА-Яа-я]/.test(s) || !/\d/.test(s))) errs[f.name] = 'Не менее 8 символов, буква и цифра';
-    if (f.minLength && s.length < f.minLength) errs[f.name] = 'Не менее ' + f.minLength + ' символов';
+    if (f.type === 'password' && (s.length < 8 || !/[A-Za-zА-Яа-я]/.test(s) || !/\d/.test(s)))
+      errs[f.name] = 'Не менее 8 символов, буква и цифра';
+    if (f.minLength && s.length < f.minLength)
+      errs[f.name] = 'Не менее ' + f.minLength + ' символов';
   }
   return errs;
 }
 
-function CrudForm<T extends { id: number }>({ cfg, row, onClose, onSaved }: { cfg: CrudConfig<T>; row: T | null; onClose: () => void; onSaved: () => void }) {
+function CrudForm<T extends { id: number }>({
+  cfg,
+  row,
+  onClose,
+  onSaved,
+}: {
+  cfg: CrudConfig<T>;
+  row: T | null;
+  onClose: () => void;
+  onSaved: () => void;
+}) {
   const isEdit = row !== null;
   const [values, setValues] = useState<FormValues>(() => cfg.initial(row));
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -107,7 +121,10 @@ function CrudForm<T extends { id: number }>({ cfg, row, onClose, onSaved }: { cf
   };
 
   return (
-    <Modal title={isEdit ? 'Изменение: ' + cfg.singular : 'Создание: ' + cfg.singular} onClose={onClose}>
+    <Modal
+      title={isEdit ? 'Изменение: ' + cfg.singular : 'Создание: ' + cfg.singular}
+      onClose={onClose}
+    >
       <form className="form" onSubmit={submit} noValidate>
         {cfg.fields
           .filter((f) => !((f.on === 'create' && isEdit) || (f.on === 'edit' && !isEdit)))
@@ -117,7 +134,11 @@ function CrudForm<T extends { id: number }>({ cfg, row, onClose, onSaved }: { cf
             if (f.type === 'checkbox') {
               return (
                 <label key={f.name} className="check">
-                  <input type="checkbox" checked={v === true} onChange={(e) => set(e.target.checked)} />
+                  <input
+                    type="checkbox"
+                    checked={v === true}
+                    onChange={(e) => set(e.target.checked)}
+                  />
                   <span>{f.label}</span>
                 </label>
               );
@@ -133,25 +154,48 @@ function CrudForm<T extends { id: number }>({ cfg, row, onClose, onSaved }: { cf
                         <input
                           type="checkbox"
                           checked={sel.includes(Number(o.value))}
-                          onChange={(e) => set(e.target.checked ? [...sel, Number(o.value)] : sel.filter((x) => x !== Number(o.value)))}
+                          onChange={(e) =>
+                            set(
+                              e.target.checked
+                                ? [...sel, Number(o.value)]
+                                : sel.filter((x) => x !== Number(o.value)),
+                            )
+                          }
                         />
                         <span>{o.label}</span>
                       </label>
                     ))}
                   </div>
-                  {errors[f.name] && <span className="field-error" role="alert">{errors[f.name]}</span>}
+                  {errors[f.name] && (
+                    <span className="field-error" role="alert">
+                      {errors[f.name]}
+                    </span>
+                  )}
                 </fieldset>
               );
             }
             return (
-              <Field key={f.name} label={f.label + (f.required ? ' *' : '')} error={errors[f.name]} hint={f.hint}>
+              <Field
+                key={f.name}
+                label={f.label + (f.required ? ' *' : '')}
+                error={errors[f.name]}
+                hint={f.hint}
+              >
                 {f.type === 'textarea' ? (
-                  <textarea rows={3} value={String(v ?? '')} onChange={(e) => set(e.target.value)} />
+                  <textarea
+                    rows={3}
+                    value={String(v ?? '')}
+                    onChange={(e) => set(e.target.value)}
+                  />
                 ) : f.type === 'select' ? (
                   <select value={String(v ?? '')} onChange={(e) => set(e.target.value)}>
                     {!f.required && <option value="">Не выбрано</option>}
                     {f.required && !v && <option value="">Выберите...</option>}
-                    {(f.options ?? []).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+                    {(f.options ?? []).map((o) => (
+                      <option key={o.value} value={o.value}>
+                        {o.label}
+                      </option>
+                    ))}
                   </select>
                 ) : (
                   <input
@@ -165,10 +209,18 @@ function CrudForm<T extends { id: number }>({ cfg, row, onClose, onSaved }: { cf
               </Field>
             );
           })}
-        {error && <div className="alert alert-error" role="alert">{error}</div>}
+        {error && (
+          <div className="alert alert-error" role="alert">
+            {error}
+          </div>
+        )}
         <div className="form-actions">
-          <button type="button" className="btn btn-secondary" onClick={onClose}>Отмена</button>
-          <button type="submit" className="btn btn-primary" disabled={save.isPending}>{isEdit ? 'Сохранить' : 'Создать'}</button>
+          <button type="button" className="btn btn-secondary" onClick={onClose}>
+            Отмена
+          </button>
+          <button type="submit" className="btn btn-primary" disabled={save.isPending}>
+            {isEdit ? 'Сохранить' : 'Создать'}
+          </button>
         </div>
       </form>
     </Modal>
@@ -188,7 +240,14 @@ export function CrudPage<T extends { id: number }>({ cfg }: { cfg: CrudConfig<T>
     queryKey: [cfg.queryKey, 'admin', page, search, role, cfg.extraKey],
     queryFn: async (): Promise<{ rows: T[]; meta?: Page<T>['meta'] }> => {
       if (cfg.paged) {
-        const d = await api.get<Page<T>>(cfg.endpoint, { page, pageSize: 15, search: search || undefined, role: role || undefined, sort: 'id', order: 'desc' });
+        const d = await api.get<Page<T>>(cfg.endpoint, {
+          page,
+          pageSize: 15,
+          search: search || undefined,
+          role: role || undefined,
+          sort: 'id',
+          order: 'desc',
+        });
         return { rows: d.items, meta: d.meta };
       }
       return { rows: await api.get<T[]>(cfg.endpoint, { all: 'true' }) };
@@ -197,7 +256,8 @@ export function CrudPage<T extends { id: number }>({ cfg }: { cfg: CrudConfig<T>
 
   const refresh = () => {
     qc.invalidateQueries({ queryKey: [cfg.queryKey] });
-    for (const k of ['rooms', 'services', 'trainers', 'workout-types', 'memberships']) qc.invalidateQueries({ queryKey: [k] });
+    for (const k of ['rooms', 'services', 'trainers', 'workout-types', 'memberships'])
+      qc.invalidateQueries({ queryKey: [k] });
   };
 
   const toggle = useMutation({
@@ -223,19 +283,46 @@ export function CrudPage<T extends { id: number }>({ cfg }: { cfg: CrudConfig<T>
 
   const columns: Column<T>[] = [
     ...cfg.columns,
-    ...(cfg.isActive ? [{ header: 'Статус', render: (r: T) => <Badge tone={cfg.isActive!(r) ? 'ok' : 'neutral'} label={cfg.isActive!(r) ? 'Активен' : 'Отключён'} /> }] : []),
+    ...(cfg.isActive
+      ? [
+          {
+            header: 'Статус',
+            render: (r: T) => (
+              <Badge
+                tone={cfg.isActive!(r) ? 'ok' : 'neutral'}
+                label={cfg.isActive!(r) ? 'Активен' : 'Отключён'}
+              />
+            ),
+          },
+        ]
+      : []),
     {
       header: 'Действия',
       render: (r: T) => (
         <div className="row-actions">
           {cfg.rowExtra?.(r)}
-          <button type="button" className="btn btn-secondary btn-sm" onClick={() => setEditing(r)}>Изменить</button>
+          <button type="button" className="btn btn-secondary btn-sm" onClick={() => setEditing(r)}>
+            Изменить
+          </button>
           {cfg.isActive && (
-            <button type="button" className="btn btn-secondary btn-sm" disabled={toggle.isPending} onClick={() => toggle.mutate(r)}>
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              disabled={toggle.isPending}
+              onClick={() => toggle.mutate(r)}
+            >
               {cfg.isActive(r) ? 'Отключить' : 'Включить'}
             </button>
           )}
-          {cfg.canDelete && <button type="button" className="btn btn-danger-outline btn-sm" onClick={() => setDeleting(r)}>Удалить</button>}
+          {cfg.canDelete && (
+            <button
+              type="button"
+              className="btn btn-danger-outline btn-sm"
+              onClick={() => setDeleting(r)}
+            >
+              Удалить
+            </button>
+          )}
         </div>
       ),
     },
@@ -246,32 +333,65 @@ export function CrudPage<T extends { id: number }>({ cfg }: { cfg: CrudConfig<T>
       <PageHeader
         title={cfg.title}
         subtitle={cfg.subtitle}
-        actions={<button type="button" className="btn btn-primary" onClick={() => setEditing(null)}>Добавить</button>}
+        actions={
+          <button type="button" className="btn btn-primary" onClick={() => setEditing(null)}>
+            Добавить
+          </button>
+        }
       />
       {(cfg.searchable || cfg.roleFilter) && (
         <section className="filters">
           {cfg.searchable && (
             <label>
               <span className="field-label">Поиск по ФИО или e-mail</span>
-              <input type="search" value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} placeholder="Начните вводить" />
+              <input
+                type="search"
+                value={search}
+                onChange={(e) => {
+                  setSearch(e.target.value);
+                  setPage(1);
+                }}
+                placeholder="Начните вводить"
+              />
             </label>
           )}
           {cfg.roleFilter && (
             <label>
               <span className="field-label">Роль</span>
-              <select value={role} onChange={(e) => { setRole(e.target.value); setPage(1); }}>
+              <select
+                value={role}
+                onChange={(e) => {
+                  setRole(e.target.value);
+                  setPage(1);
+                }}
+              >
                 <option value="">Все роли</option>
-                {cfg.roleFilter.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+                {cfg.roleFilter.map((o) => (
+                  <option key={o.value} value={o.value}>
+                    {o.label}
+                  </option>
+                ))}
               </select>
             </label>
           )}
         </section>
       )}
-      <QueryState q={q} isEmpty={(d) => d.rows.length === 0} empty={<Empty title="Записей нет">Нажмите «Добавить», чтобы создать первую.</Empty>}>
+      <QueryState
+        q={q}
+        isEmpty={(d) => d.rows.length === 0}
+        empty={<Empty title="Записей нет">Нажмите «Добавить», чтобы создать первую.</Empty>}
+      >
         {(d) => (
           <>
             <DataTable rows={d.rows} rowKey={(r) => r.id} columns={columns} />
-            {d.meta && <Pagination page={d.meta.page} pageSize={d.meta.pageSize} total={d.meta.total} onPage={setPage} />}
+            {d.meta && (
+              <Pagination
+                page={d.meta.page}
+                pageSize={d.meta.pageSize}
+                total={d.meta.total}
+                onPage={setPage}
+              />
+            )}
           </>
         )}
       </QueryState>
@@ -289,7 +409,11 @@ export function CrudPage<T extends { id: number }>({ cfg }: { cfg: CrudConfig<T>
       {deleting && (
         <ConfirmModal
           title="Удаление"
-          text={'Удалить «' + cfg.rowName(deleting) + '»? Если на запись есть ссылки, вместо удаления используйте отключение.'}
+          text={
+            'Удалить «' +
+            cfg.rowName(deleting) +
+            '»? Если на запись есть ссылки, вместо удаления используйте отключение.'
+          }
           confirmLabel="Удалить"
           danger
           busy={remove.isPending}

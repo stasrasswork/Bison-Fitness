@@ -21,7 +21,8 @@ export type ChurnSort = keyof typeof CHURN_SORT;
 export const GROUP_UNITS = ['day', 'week', 'month'] as const;
 export type GroupUnit = (typeof GROUP_UNITS)[number];
 
-const direction = (order: 'asc' | 'desc') => (order === 'desc' ? Prisma.raw('DESC') : Prisma.raw('ASC'));
+const direction = (order: 'asc' | 'desc') =>
+  order === 'desc' ? Prisma.raw('DESC') : Prisma.raw('ASC');
 
 interface Period {
   fromInstant: Date;
@@ -59,7 +60,16 @@ export const analyticsRepository = {
   },
 
   trainerLoad(p: Period, sort: TrainerSort, order: 'asc' | 'desc') {
-    return prisma.$queryRaw<Array<{ trainer_id: number; full_name: string; workouts_count: number; hours: number; avg_fill_pct: number; unique_clients: number }>>(Prisma.sql`
+    return prisma.$queryRaw<
+      Array<{
+        trainer_id: number;
+        full_name: string;
+        workouts_count: number;
+        hours: number;
+        avg_fill_pct: number;
+        unique_clients: number;
+      }>
+    >(Prisma.sql`
       WITH wk AS (
         SELECT w."id", w."trainer_id", w."capacity",
                EXTRACT(EPOCH FROM (w."end_time" - w."start_time")) / 3600.0 AS hrs,
@@ -125,7 +135,9 @@ export const analyticsRepository = {
   },
 
   churnByMonth(asOf: string, months: number) {
-    return prisma.$queryRaw<Array<{ month: string; as_of: string; churned: number; total: number }>>(Prisma.sql`
+    return prisma.$queryRaw<
+      Array<{ month: string; as_of: string; churned: number; total: number }>
+    >(Prisma.sql`
       WITH m AS (
         SELECT LEAST(${asOf}::date,
                      (date_trunc('month', ${asOf}::date) + make_interval(months => g + 1) - interval '1 day')::date) AS d
@@ -141,7 +153,9 @@ export const analyticsRepository = {
   },
 
   salesTotals(p: Period) {
-    return prisma.$queryRaw<Array<{ revenue: number; payments_count: number; refunded: number; refunded_amount: number }>>(Prisma.sql`
+    return prisma.$queryRaw<
+      Array<{ revenue: number; payments_count: number; refunded: number; refunded_amount: number }>
+    >(Prisma.sql`
       SELECT COALESCE(SUM("amount") FILTER (WHERE "status" = 'PAID'), 0)::float8 AS revenue,
              COUNT(*) FILTER (WHERE "status" = 'PAID')::int AS payments_count,
              COUNT(*) FILTER (WHERE "status" = 'REFUNDED')::int AS refunded,
@@ -160,7 +174,9 @@ export const analyticsRepository = {
   },
 
   salesByMembership(p: Period) {
-    return prisma.$queryRaw<Array<{ membership_id: number | null; name: string; count: number; revenue: number }>>(Prisma.sql`
+    return prisma.$queryRaw<
+      Array<{ membership_id: number | null; name: string; count: number; revenue: number }>
+    >(Prisma.sql`
       SELECT m."id" AS membership_id, COALESCE(m."name", 'Без абонемента') AS name,
              COUNT(*)::int AS count, SUM(p."amount")::float8 AS revenue
       FROM "payments" p
@@ -179,7 +195,15 @@ export const analyticsRepository = {
   },
 
   attendanceSeries(p: Period, unit: GroupUnit) {
-    return prisma.$queryRaw<Array<{ period: string; bookings: number; attended: number; missed: number; unmarked: number }>>(Prisma.sql`
+    return prisma.$queryRaw<
+      Array<{
+        period: string;
+        bookings: number;
+        attended: number;
+        missed: number;
+        unmarked: number;
+      }>
+    >(Prisma.sql`
       SELECT to_char(date_trunc(${unit}, x.local_start), 'YYYY-MM-DD') AS period,
              SUM(x.bookings)::int AS bookings, SUM(x.attended)::int AS attended,
              SUM(x.missed)::int AS missed, SUM(x.unmarked)::int AS unmarked
@@ -188,7 +212,9 @@ export const analyticsRepository = {
   },
 
   attendanceByType(p: Period) {
-    return prisma.$queryRaw<Array<{ type_id: number; name: string; bookings: number; attended: number; missed: number }>>(Prisma.sql`
+    return prisma.$queryRaw<
+      Array<{ type_id: number; name: string; bookings: number; attended: number; missed: number }>
+    >(Prisma.sql`
       SELECT t."id" AS type_id, t."name",
              SUM(x.bookings)::int AS bookings, SUM(x.attended)::int AS attended, SUM(x.missed)::int AS missed
       FROM (${this.attendanceBase(p)}) x
@@ -210,7 +236,9 @@ export const analyticsRepository = {
   },
 
   async summaryCounts(p: Period, asOf: string) {
-    const rows = await prisma.$queryRaw<Array<{ active_clients: number; new_clients: number; upcoming: number }>>(Prisma.sql`
+    const rows = await prisma.$queryRaw<
+      Array<{ active_clients: number; new_clients: number; upcoming: number }>
+    >(Prisma.sql`
       SELECT
         (SELECT COUNT(DISTINCT cm."client_id") FROM "client_memberships" cm
           WHERE cm."status" IN ('ACTIVE', 'FROZEN') AND cm."start_date" <= ${asOf}::date AND cm."end_date" >= ${asOf}::date)::int AS active_clients,

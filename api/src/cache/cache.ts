@@ -20,13 +20,16 @@ export function withJitter(ttlSeconds: number): number {
   return Math.round(ttlSeconds * (1 + Math.random() * 0.1));
 }
 
-
 interface CachedResult<T> {
   value: T;
   status: CacheStatus;
 }
 
-export async function cached<T>(key: string, ttlSeconds: number, source: () => Promise<T>): Promise<CachedResult<T>> {
+export async function cached<T>(
+  key: string,
+  ttlSeconds: number,
+  source: () => Promise<T>,
+): Promise<CachedResult<T>> {
   let loaderFailed = false;
   const loader = async (): Promise<T> => {
     try {

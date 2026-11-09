@@ -13,10 +13,13 @@ interface PageMeta {
   total: number;
 }
 
-export function pageResult<T>(items: T[], page: number, pageSize: number, total: number): { items: T[]; meta: PageMeta } {
+export function pageResult<T>(
+  items: T[],
+  page: number,
+  pageSize: number,
+  total: number,
+): { items: T[]; meta: PageMeta } {
   return { items, meta: { page, pageSize, total } };
 }
 
-export const boolParam = z
-  .enum(['true', 'false'])
-  .transform((v) => v === 'true');
+export const boolParam = z.enum(['true', 'false']).transform((v) => v === 'true');

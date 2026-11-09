@@ -4,7 +4,8 @@ type Shape = Record<string, unknown>;
 
 function typeSchema(spec: unknown): { schema: Record<string, unknown>; required: boolean } {
   if (Array.isArray(spec)) return { schema: { type: 'string', enum: spec }, required: false };
-  if (spec !== null && typeof spec === 'object') return { schema: objectSchema(spec as Shape), required: true };
+  if (spec !== null && typeof spec === 'object')
+    return { schema: objectSchema(spec as Shape), required: true };
   const raw = String(spec);
   const optional = raw.endsWith('?');
   const base = optional ? raw.slice(0, -1) : raw;
@@ -62,7 +63,12 @@ function operation(r: RouteDef) {
   const responses: Record<string, unknown> = {
     [ok]: r.csv
       ? { description: 'CSV', content: { 'text/csv': { schema: { type: 'string' } } } }
-      : { description: ok === 204 ? 'Без содержимого' : 'Успешно', ...(ok === 204 ? {} : { content: { 'application/json': { schema: { type: 'object' } } } }) },
+      : {
+          description: ok === 204 ? 'Без содержимого' : 'Успешно',
+          ...(ok === 204
+            ? {}
+            : { content: { 'application/json': { schema: { type: 'object' } } } }),
+        },
     '400': errorResponse('Некорректный запрос'),
     '422': errorResponse('Ошибка валидации или нарушение бизнес-правила'),
   };
@@ -71,14 +77,22 @@ function operation(r: RouteDef) {
     responses['403'] = errorResponse('Недостаточно прав');
   }
   if (r.path.includes(':')) responses['404'] = errorResponse('Не найдено');
-  if (r.method !== 'get') responses['409'] = errorResponse('Конфликт (нет мест, занято, дубль и т.д.)');
+  if (r.method !== 'get')
+    responses['409'] = errorResponse('Конфликт (нет мест, занято, дубль и т.д.)');
   return {
     tags: [r.tag],
     summary: r.summary,
     description: `Доступ: ${roles}`,
     ...(secured ? { security: [{ bearerAuth: [] }] } : {}),
     ...(params.length ? { parameters: params } : {}),
-    ...(r.body ? { requestBody: { required: true, content: { 'application/json': { schema: objectSchema(r.body) } } } } : {}),
+    ...(r.body
+      ? {
+          requestBody: {
+            required: true,
+            content: { 'application/json': { schema: objectSchema(r.body) } },
+          },
+        }
+      : {}),
     responses,
   };
 }
@@ -89,7 +103,10 @@ export function buildOpenApi(): Record<string, unknown> {
       get: {
         tags: ['Служебное'],
         summary: 'Состояние сервиса (БД и Redis)',
-        responses: { '200': { description: 'Сервис работает' }, '503': { description: 'БД недоступна' } },
+        responses: {
+          '200': { description: 'Сервис работает' },
+          '503': { description: 'БД недоступна' },
+        },
       },
     },
   };

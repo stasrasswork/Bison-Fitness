@@ -14,11 +14,19 @@ export const bookingRepository = {
       select: { id: true, workout: { select: { startTime: true } } },
     });
     if (affected.length === 0) return [];
-    await db.booking.updateMany({ where: { id: { in: affected.map((b) => b.id) } }, data: { status: 'CANCELLED', cancelledAt: new Date() } });
+    await db.booking.updateMany({
+      where: { id: { in: affected.map((b) => b.id) } },
+      data: { status: 'CANCELLED', cancelledAt: new Date() },
+    });
     return affected.map((b) => b.workout.startTime);
   },
 
-  async list(where: Prisma.BookingWhereInput, orderBy: Prisma.BookingOrderByWithRelationInput, skip: number, take: number) {
+  async list(
+    where: Prisma.BookingWhereInput,
+    orderBy: Prisma.BookingOrderByWithRelationInput,
+    skip: number,
+    take: number,
+  ) {
     const [items, total] = await prisma.$transaction([
       prisma.booking.findMany({ where, orderBy, skip, take, include: bookingInclude }),
       prisma.booking.count({ where }),

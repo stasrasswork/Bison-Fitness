@@ -27,15 +27,33 @@ async function step(name, fn) {
     results.push({ name, ok: true, ms: Date.now() - started });
     console.log('PASS', name);
   } catch (e) {
-    results.push({ name, ok: false, ms: Date.now() - started, error: String(e?.message ?? e).split('\n')[0] });
-    console.log('FAIL', name, '-', String(e?.message ?? e).split('\n').slice(0, 4).join(' | '));
+    results.push({
+      name,
+      ok: false,
+      ms: Date.now() - started,
+      error: String(e?.message ?? e).split('\n')[0],
+    });
+    console.log(
+      'FAIL',
+      name,
+      '-',
+      String(e?.message ?? e)
+        .split('\n')
+        .slice(0, 4)
+        .join(' | '),
+    );
   }
 }
 
-const shot = (page, name, full = false) => page.screenshot({ path: path.join(SHOTS, name + '.png'), fullPage: full });
+const shot = (page, name, full = false) =>
+  page.screenshot({ path: path.join(SHOTS, name + '.png'), fullPage: full });
 
 async function apiLogin(email) {
-  const res = await fetch(API + '/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, password: PASSWORD }) });
+  const res = await fetch(API + '/auth/login', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email, password: PASSWORD }),
+  });
   return (await res.json()).accessToken;
 }
 async function apiGet(token, p) {
@@ -57,14 +75,31 @@ async function logout(page) {
   await page.waitForURL(BASE + '/');
 }
 const byLabel = (scope, text) =>
-  scope.locator('label').filter({ has: (typeof scope.page === 'function' ? scope.page() : scope).locator('span.field-label', { hasText: new RegExp('^' + text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '( \\*)?$') }) }).locator('input, select, textarea').first();
+  scope
+    .locator('label')
+    .filter({
+      has: (typeof scope.page === 'function' ? scope.page() : scope).locator('span.field-label', {
+        hasText: new RegExp('^' + text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '( \\*)?$'),
+      }),
+    })
+    .locator('input, select, textarea')
+    .first();
 const toast = (page, text) => page.locator('.toast', { hasText: text }).first();
 
 const plans = await (await fetch(API + '/memberships')).json();
-const plan = [...plans].filter((p) => p.visitsTotal === null).sort((a, b) => b.services.length - a.services.length)[0] ?? plans[0];
+const plan =
+  [...plans]
+    .filter((p) => p.visitsTotal === null)
+    .sort((a, b) => b.services.length - a.services.length)[0] ?? plans[0];
 
 const browser = await chromium.launch();
-const newCtx = (viewport = DESKTOP) => browser.newContext({ viewport, locale: 'ru-RU', timezoneId: 'Europe/Minsk', acceptDownloads: true });
+const newCtx = (viewport = DESKTOP) =>
+  browser.newContext({
+    viewport,
+    locale: 'ru-RU',
+    timezoneId: 'Europe/Minsk',
+    acceptDownloads: true,
+  });
 
 // ---------------------------------------------------------------- guest
 {
@@ -115,7 +150,10 @@ const newCtx = (viewport = DESKTOP) => browser.newContext({ viewport, locale: 'r
     await page.getByLabel('E-mail').fill('nobody@bison.fit');
     await page.getByLabel('Пароль', { exact: true }).fill('WrongPass1');
     await page.getByRole('button', { name: 'Войти', exact: true }).click();
-    await page.getByRole('alert').filter({ hasText: /Неверн/ }).waitFor();
+    await page
+      .getByRole('alert')
+      .filter({ hasText: /Неверн/ })
+      .waitFor();
     await shot(page, '05-login-error');
   });
 
@@ -163,10 +201,12 @@ const newCtx = (viewport = DESKTOP) => browser.newContext({ viewport, locale: 'r
     await shot(page, '08-booking-error');
   });
 
-
   await step('client: demo payment failure, then success (purchase)', async () => {
     await page.goto(BASE + '/memberships');
-    await page.locator('.plan', { has: page.getByRole('heading', { name: plan.name, exact: true }) }).getByRole('button', { name: 'Купить' }).click();
+    await page
+      .locator('.plan', { has: page.getByRole('heading', { name: plan.name, exact: true }) })
+      .getByRole('button', { name: 'Купить' })
+      .click();
     await page.getByRole('dialog').waitFor();
     await shot(page, '09-payment-modal');
     await page.getByRole('button', { name: 'Имитировать отказ банка' }).click();
@@ -184,7 +224,11 @@ const newCtx = (viewport = DESKTOP) => browser.newContext({ viewport, locale: 'r
     await page.goto(BASE + '/workouts');
     await page.getByRole('button', { name: 'Вперёд' }).click();
     await page.getByLabel('Только со свободными местами').check();
-    const card = page.locator('.workout-card', { has: page.getByRole('button', { name: 'Записаться', exact: true }) }).first();
+    const card = page
+      .locator('.workout-card', {
+        has: page.getByRole('button', { name: 'Записаться', exact: true }),
+      })
+      .first();
     await card.waitFor();
     bookedTitle = await card.locator('.workout-title').innerText();
     await card.getByRole('button', { name: 'Записаться', exact: true }).click();
@@ -266,7 +310,9 @@ const newCtx = (viewport = DESKTOP) => browser.newContext({ viewport, locale: 'r
     await logout(page);
   });
 
-  await step('no uncaught page errors on guest/client pages', async () => assert.deepEqual(errors, []));
+  await step('no uncaught page errors on guest/client pages', async () =>
+    assert.deepEqual(errors, []),
+  );
   await ctx.close();
 }
 
@@ -276,7 +322,13 @@ const newCtx = (viewport = DESKTOP) => browser.newContext({ viewport, locale: 'r
   const page = await ctx.newPage();
   const token = await apiLogin('trainer1@bison.fit');
   const from = new Date(Date.now() - 20 * 86400000).toISOString();
-  const list = await apiGet(token, '/trainer/workouts?pageSize=100&from=' + encodeURIComponent(from) + '&to=' + encodeURIComponent(new Date().toISOString()));
+  const list = await apiGet(
+    token,
+    '/trainer/workouts?pageSize=100&from=' +
+      encodeURIComponent(from) +
+      '&to=' +
+      encodeURIComponent(new Date().toISOString()),
+  );
   let target = null;
   for (const w of [...list.items].reverse()) {
     if (w.status === 'CANCELLED' || w.booked === 0) continue;
@@ -324,7 +376,9 @@ const newCtx = (viewport = DESKTOP) => browser.newContext({ viewport, locale: 'r
   const page = await ctx.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  const day = new Date(Date.now() + (60 + Math.floor(Math.random() * 300)) * 86400000).toISOString().slice(0, 10);
+  const day = new Date(Date.now() + (60 + Math.floor(Math.random() * 300)) * 86400000)
+    .toISOString()
+    .slice(0, 10);
 
   await step('admin: sign in lands on dashboards', async () => {
     await login(page, 'admin@bison.fit');
@@ -334,7 +388,14 @@ const newCtx = (viewport = DESKTOP) => browser.newContext({ viewport, locale: 'r
   });
 
   await step('admin: reference data pages', async () => {
-    const pages = [['rooms', '26-admin-rooms'], ['services', '27-admin-services'], ['workout-types', '28-admin-workout-types'], ['trainers', '29-admin-trainers'], ['memberships', '30-admin-memberships'], ['users', '31-admin-users']];
+    const pages = [
+      ['rooms', '26-admin-rooms'],
+      ['services', '27-admin-services'],
+      ['workout-types', '28-admin-workout-types'],
+      ['trainers', '29-admin-trainers'],
+      ['memberships', '30-admin-memberships'],
+      ['users', '31-admin-users'],
+    ];
     for (const [slug, name] of pages) {
       await page.goto(BASE + '/admin/dictionaries/' + slug);
       await page.locator('.table tbody tr').first().waitFor();
@@ -347,7 +408,7 @@ const newCtx = (viewport = DESKTOP) => browser.newContext({ viewport, locale: 'r
     await page.getByRole('button', { name: 'Добавить' }).click();
     await page.getByRole('dialog').getByRole('button', { name: 'Создать' }).click();
     await page.getByText('Обязательное поле').first().waitFor();
-    await byLabel(page, 'Название').fill('E2E зал ' + Date.now() % 100000);
+    await byLabel(page, 'Название').fill('E2E зал ' + (Date.now() % 100000));
     await byLabel(page, 'Вместимость').fill('9');
     await shot(page, '32-admin-room-form');
     await page.getByRole('dialog').getByRole('button', { name: 'Создать' }).click();
@@ -363,7 +424,11 @@ const newCtx = (viewport = DESKTOP) => browser.newContext({ viewport, locale: 'r
     await page.locator('.table tbody tr').first().waitFor();
     await shot(page, '33-admin-clients', true);
     await byLabel(page, 'Поиск по ФИО или e-mail').fill('client05@');
-    await page.locator('tr', { hasText: 'client05@bison.fit' }).first().getByRole('link', { name: 'Карточка' }).click();
+    await page
+      .locator('tr', { hasText: 'client05@bison.fit' })
+      .first()
+      .getByRole('link', { name: 'Карточка' })
+      .click();
     await page.locator('.cm').first().waitFor();
     await shot(page, '34-admin-client-card', true);
   });
@@ -372,7 +437,11 @@ const newCtx = (viewport = DESKTOP) => browser.newContext({ viewport, locale: 'r
     await page.goto(BASE + '/admin/clients');
     await byLabel(page, 'Поиск по ФИО или e-mail').fill(CLIENT_EMAIL);
     await page.locator('tr', { hasText: CLIENT_EMAIL }).first().waitFor();
-    await page.locator('tr', { hasText: CLIENT_EMAIL }).first().getByRole('link', { name: 'Карточка' }).click();
+    await page
+      .locator('tr', { hasText: CLIENT_EMAIL })
+      .first()
+      .getByRole('link', { name: 'Карточка' })
+      .click();
     await page.getByRole('button', { name: 'Оформить абонемент' }).click();
     await byLabel(page, 'Вид абонемента').selectOption(String(plan.id));
     await shot(page, '35-admin-issue-membership');
@@ -408,7 +477,9 @@ const newCtx = (viewport = DESKTOP) => browser.newContext({ viewport, locale: 'r
     const dlg = page.getByRole('dialog');
     await byLabel(dlg, 'Тип тренировки').selectOption({ index: 2 });
     await byLabel(dlg, 'Зал').selectOption(created.room);
-    const other = await byLabel(dlg, 'Тренер').locator('option').evaluateAll((os) => os.map((o) => o.value).filter(Boolean));
+    const other = await byLabel(dlg, 'Тренер')
+      .locator('option')
+      .evaluateAll((os) => os.map((o) => o.value).filter(Boolean));
     await byLabel(dlg, 'Тренер').selectOption(other.find((v) => v !== created.trainer));
     await byLabel(dlg, 'Дата').fill(day);
     await byLabel(dlg, 'Начало').fill('06:30');
@@ -419,17 +490,23 @@ const newCtx = (viewport = DESKTOP) => browser.newContext({ viewport, locale: 'r
     const text = await alert.innerText();
     assert.ok(/зал/i.test(text) && /занят/i.test(text), text);
     await shot(page, '38-admin-room-conflict');
-    await byLabel(dlg, 'Зал').selectOption({ index: 0 }).catch(() => undefined);
+    await byLabel(dlg, 'Зал')
+      .selectOption({ index: 0 })
+      .catch(() => undefined);
   });
 
   await step('admin: trainer overlap gives readable message', async () => {
     const dlg = page.getByRole('dialog');
-    const rooms = await byLabel(dlg, 'Зал').locator('option').evaluateAll((os) => os.map((o) => o.value).filter(Boolean));
+    const rooms = await byLabel(dlg, 'Зал')
+      .locator('option')
+      .evaluateAll((os) => os.map((o) => o.value).filter(Boolean));
     await byLabel(dlg, 'Зал').selectOption(rooms.find((v) => v !== created.room));
     await byLabel(dlg, 'Тренер').selectOption(created.trainer);
     await dlg.getByRole('button', { name: 'Создать' }).click();
     const alert = dlg.getByRole('alert');
-    await page.waitForFunction(() => /тренер/i.test(document.querySelector('[role=dialog] [role=alert]')?.textContent ?? ''));
+    await page.waitForFunction(() =>
+      /тренер/i.test(document.querySelector('[role=dialog] [role=alert]')?.textContent ?? ''),
+    );
     const text = await alert.innerText();
     assert.ok(/тренер/i.test(text) && /занят/i.test(text), text);
     await shot(page, '39-admin-trainer-conflict');
@@ -440,7 +517,8 @@ const newCtx = (viewport = DESKTOP) => browser.newContext({ viewport, locale: 'r
     const token = await apiLogin('admin@bison.fit');
     const week = new Date(Date.now() + 8 * 86400000).toISOString().slice(0, 10);
     const list = await apiGet(token, '/workouts?week=' + week + '&onlyFree=true');
-    const target = list.items.find((w) => w.type.name !== 'Персональная тренировка') ?? list.items[0];
+    const target =
+      list.items.find((w) => w.type.name !== 'Персональная тренировка') ?? list.items[0];
     await page.goto(BASE + '/admin/workouts/' + target.id);
     await page.getByRole('heading', { name: 'Записать клиента на занятие' }).waitFor();
     await byLabel(page, 'Клиент').selectOption({ label: CLIENT_NAME + ' Младший' });
@@ -505,7 +583,10 @@ const newCtx = (viewport = DESKTOP) => browser.newContext({ viewport, locale: 'r
   await step('admin: CSV export downloads with authorization', async () => {
     await page.goto(BASE + '/analytics/sales');
     await page.getByText('Выручка по периодам').first().waitFor();
-    const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Скачать CSV' }).click()]);
+    const [download] = await Promise.all([
+      page.waitForEvent('download'),
+      page.getByRole('button', { name: 'Скачать CSV' }).click(),
+    ]);
     const file = await download.path();
     const { readFileSync } = await import('node:fs');
     const content = readFileSync(file, 'utf8');
@@ -526,12 +607,17 @@ const newCtx = (viewport = DESKTOP) => browser.newContext({ viewport, locale: 'r
     await page.waitForURL('**/analytics/summary');
     await page.locator('.stat').first().waitFor();
     await shot(page, '50-manager-summary', true);
-    const forbidden = /^(Записаться|Создать|Добавить|Изменить|Удалить|Отменить|Оформить|Продлить|Зарегистрировать)/;
+    const forbidden =
+      /^(Записаться|Создать|Добавить|Изменить|Удалить|Отменить|Оформить|Продлить|Зарегистрировать)/;
     for (const slug of ['summary', 'hall-load', 'trainer-load', 'churn', 'sales', 'attendance']) {
       await page.goto(BASE + '/analytics/' + slug);
       await page.locator('.viz, .stat').first().waitFor();
       const names = await page.getByRole('button').allInnerTexts();
-      assert.deepEqual(names.filter((n) => forbidden.test(n.trim())), [], slug);
+      assert.deepEqual(
+        names.filter((n) => forbidden.test(n.trim())),
+        [],
+        slug,
+      );
     }
     await page.goto(BASE + '/analytics/hall-load');
     await page.locator('.viz svg').first().waitFor();
@@ -552,7 +638,11 @@ const newCtx = (viewport = DESKTOP) => browser.newContext({ viewport, locale: 'r
     await page.goto(BASE + '/admin/schedule');
     await page.getByRole('heading', { name: 'Доступ запрещён' }).waitFor();
     const token = await apiLogin('manager@bison.fit');
-    const res = await fetch(API + '/rooms', { method: 'POST', headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' }, body: JSON.stringify({ name: 'x', capacity: 1 }) });
+    const res = await fetch(API + '/rooms', {
+      method: 'POST',
+      headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: 'x', capacity: 1 }),
+    });
     assert.equal(res.status, 403);
   });
   await ctx.close();
@@ -567,21 +657,41 @@ const newCtx = (viewport = DESKTOP) => browser.newContext({ viewport, locale: 'r
     await page.goto(BASE + '/cabinet/memberships');
     await page.locator('.cm').first().waitFor();
     let refreshCalls = 0;
-    page.on('request', (r) => { if (r.url().endsWith('/api/auth/refresh')) refreshCalls += 1; });
+    page.on('request', (r) => {
+      if (r.url().endsWith('/api/auth/refresh')) refreshCalls += 1;
+    });
     let rejected = false;
     await page.route('**/api/payments/my*', async (route) => {
       if (!rejected) {
         rejected = true;
-        await route.fulfill({ status: 401, contentType: 'application/json', body: JSON.stringify({ error: { code: 'TOKEN_EXPIRED', message: 'Срок действия токена истёк' } }) });
+        await route.fulfill({
+          status: 401,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            error: { code: 'TOKEN_EXPIRED', message: 'Срок действия токена истёк' },
+          }),
+        });
       } else await route.continue();
     });
     await page.getByRole('link', { name: 'Платежи' }).click();
-    await page.getByRole('heading', { name: 'История платежей' }).waitFor({ timeout: 8000 }).catch(async (e) => { await page.screenshot({ path: path.join(tmpdir(), 'bison-e2e-fail.png') }); throw e; });
+    await page
+      .getByRole('heading', { name: 'История платежей' })
+      .waitFor({ timeout: 8000 })
+      .catch(async (e) => {
+        await page.screenshot({ path: path.join(tmpdir(), 'bison-e2e-fail.png') });
+        throw e;
+      });
     await page.locator('.table').first().waitFor();
     assert.equal(await page.locator('.state-error').count(), 0);
     assert.equal(refreshCalls, 1);
     await page.reload();
-    await page.getByRole('heading', { name: 'История платежей' }).waitFor({ timeout: 8000 }).catch(async (e) => { await page.screenshot({ path: path.join(tmpdir(), 'bison-e2e-fail2.png') }); throw e; });
+    await page
+      .getByRole('heading', { name: 'История платежей' })
+      .waitFor({ timeout: 8000 })
+      .catch(async (e) => {
+        await page.screenshot({ path: path.join(tmpdir(), 'bison-e2e-fail2.png') });
+        throw e;
+      });
     await page.locator('.table').first().waitFor();
   });
   await ctx.close();
@@ -597,17 +707,26 @@ const newCtx = (viewport = DESKTOP) => browser.newContext({ viewport, locale: 'r
     await shot(page, '52-mobile-menu');
     await page.getByRole('link', { name: 'Расписание', exact: true }).click();
     await page.locator('.workout-card').first().waitFor();
-    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'no horizontal page scroll');
+    assert.ok(
+      await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1),
+      'no horizontal page scroll',
+    );
     await shot(page, '53-mobile-schedule');
   });
   await step('mobile: client cabinet and login', async () => {
     await login(page, 'client03@bison.fit');
     await page.locator('.cm').first().waitFor();
-    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'no horizontal page scroll');
+    assert.ok(
+      await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1),
+      'no horizontal page scroll',
+    );
     await shot(page, '54-mobile-cabinet');
     await page.goto(BASE + '/cabinet/bookings');
     await page.locator('.table, .state-empty').first().waitFor();
-    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'no horizontal page scroll');
+    assert.ok(
+      await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1),
+      'no horizontal page scroll',
+    );
     await shot(page, '55-mobile-bookings');
     await logout(page);
   });
@@ -615,7 +734,10 @@ const newCtx = (viewport = DESKTOP) => browser.newContext({ viewport, locale: 'r
     await login(page, 'manager@bison.fit');
     await page.goto(BASE + '/analytics/hall-load');
     await page.locator('.viz svg').first().waitFor();
-    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'no horizontal page scroll');
+    assert.ok(
+      await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1),
+      'no horizontal page scroll',
+    );
     await shot(page, '56-mobile-hall-load', true);
   });
   await ctx.close();
@@ -624,7 +746,24 @@ const newCtx = (viewport = DESKTOP) => browser.newContext({ viewport, locale: 'r
 await browser.close();
 
 const failed = results.filter((r) => !r.ok);
-const md = ['# Результат e2e-прогона Bison Fitness', '', 'Дата: ' + new Date().toISOString(), '', 'Всего сценариев: ' + results.length + ', успешно: ' + (results.length - failed.length) + ', с ошибкой: ' + failed.length, '', '| Сценарий | Результат | мс |', '|---|---|---|', ...results.map((r) => '| ' + r.name + ' | ' + (r.ok ? 'PASS' : 'FAIL: ' + r.error) + ' | ' + r.ms + ' |')].join('\n');
+const md = [
+  '# Результат e2e-прогона Bison Fitness',
+  '',
+  'Дата: ' + new Date().toISOString(),
+  '',
+  'Всего сценариев: ' +
+    results.length +
+    ', успешно: ' +
+    (results.length - failed.length) +
+    ', с ошибкой: ' +
+    failed.length,
+  '',
+  '| Сценарий | Результат | мс |',
+  '|---|---|---|',
+  ...results.map(
+    (r) => '| ' + r.name + ' | ' + (r.ok ? 'PASS' : 'FAIL: ' + r.error) + ' | ' + r.ms + ' |',
+  ),
+].join('\n');
 writeFileSync(path.join(here, 'last-run.md'), md + '\n');
 console.log('\n' + results.length + ' steps, ' + failed.length + ' failed');
 process.exit(failed.length ? 1 : 0);

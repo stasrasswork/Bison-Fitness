@@ -12,7 +12,9 @@ import { signTokens } from '../src/services/tokenService.js';
 
 const N = Number(process.env.BENCH_N ?? 200);
 const CONCURRENCY = Number(process.env.BENCH_CONCURRENCY ?? 10);
-const DOCS_DIR = process.env.DOCS_DIR ?? fileURLToPath(new URL('../../../bison-fitness-aux/docs', import.meta.url));
+const DOCS_DIR =
+  process.env.DOCS_DIR ??
+  fileURLToPath(new URL('../../../bison-fitness-aux/docs', import.meta.url));
 const OUT = process.argv.includes('--write') ? path.join(DOCS_DIR, 'cache-bench.md') : null;
 
 interface Scenario {
@@ -26,15 +28,36 @@ const monthAgo = new Date(Date.now() - 29 * 86_400_000).toISOString().slice(0, 1
 const yearAgo = new Date(Date.now() - 365 * 86_400_000).toISOString().slice(0, 10);
 
 const scenarios: Scenario[] = [
-  { name: 'Расписание недели (GET /api/workouts?week=)', path: `/api/workouts?week=${today}`, auth: false },
-  { name: 'Загрузка залов за 30 дней (hall-load)', path: `/api/analytics/hall-load?from=${monthAgo}&to=${today}`, auth: true },
-  { name: 'Загрузка тренеров за 30 дней (trainer-load)', path: `/api/analytics/trainer-load?from=${monthAgo}&to=${today}`, auth: true },
+  {
+    name: 'Расписание недели (GET /api/workouts?week=)',
+    path: `/api/workouts?week=${today}`,
+    auth: false,
+  },
+  {
+    name: 'Загрузка залов за 30 дней (hall-load)',
+    path: `/api/analytics/hall-load?from=${monthAgo}&to=${today}`,
+    auth: true,
+  },
+  {
+    name: 'Загрузка тренеров за 30 дней (trainer-load)',
+    path: `/api/analytics/trainer-load?from=${monthAgo}&to=${today}`,
+    auth: true,
+  },
   { name: 'Отток, 12 месяцев (churn)', path: '/api/analytics/churn?months=12', auth: true },
-  { name: 'Продажи за год (sales)', path: `/api/analytics/sales?from=${yearAgo}&to=${today}&groupBy=week`, auth: true },
-  { name: 'Сводка KPI (summary)', path: `/api/analytics/summary?from=${monthAgo}&to=${today}`, auth: true },
+  {
+    name: 'Продажи за год (sales)',
+    path: `/api/analytics/sales?from=${yearAgo}&to=${today}&groupBy=week`,
+    auth: true,
+  },
+  {
+    name: 'Сводка KPI (summary)',
+    path: `/api/analytics/summary?from=${monthAgo}&to=${today}`,
+    auth: true,
+  },
 ];
 
-const quantile = (sorted: number[], q: number): number => sorted[Math.min(sorted.length - 1, Math.ceil(q * sorted.length) - 1)];
+const quantile = (sorted: number[], q: number): number =>
+  sorted[Math.min(sorted.length - 1, Math.ceil(q * sorted.length) - 1)];
 
 interface Stats {
   p50: number;
@@ -45,7 +68,12 @@ interface Stats {
   total: number;
 }
 
-async function measure(base: string, s: Scenario, token: string, concurrency: number): Promise<Stats> {
+async function measure(
+  base: string,
+  s: Scenario,
+  token: string,
+  concurrency: number,
+): Promise<Stats> {
   const times: number[] = [];
   let hits = 0;
   let next = 0;
@@ -53,7 +81,9 @@ async function measure(base: string, s: Scenario, token: string, concurrency: nu
     while (next < N) {
       next += 1;
       const t0 = performance.now();
-      const res = await fetch(base + s.path, { headers: s.auth ? { Authorization: `Bearer ${token}` } : {} });
+      const res = await fetch(base + s.path, {
+        headers: s.auth ? { Authorization: `Bearer ${token}` } : {},
+      });
       await res.arrayBuffer();
       times.push(performance.now() - t0);
       if (res.status !== 200) throw new Error(`${s.path}: HTTP ${res.status}`);
@@ -62,19 +92,33 @@ async function measure(base: string, s: Scenario, token: string, concurrency: nu
   };
   await Promise.all(Array.from({ length: concurrency }, worker));
   const sorted = [...times].sort((a, b) => a - b);
-  return { p50: quantile(sorted, 0.5), p95: quantile(sorted, 0.95), mean: times.reduce((a, b) => a + b, 0) / times.length, max: sorted[sorted.length - 1], hits, total: times.length };
+  return {
+    p50: quantile(sorted, 0.5),
+    p95: quantile(sorted, 0.95),
+    mean: times.reduce((a, b) => a + b, 0) / times.length,
+    max: sorted[sorted.length - 1],
+    hits,
+    total: times.length,
+  };
 }
 
 const f = (x: number): string => x.toFixed(1);
 
 async function main(): Promise<void> {
   const admin = await prisma.user.findUniqueOrThrow({ where: { email: 'admin@bison.fit' } });
-  const token = signTokens({ id: admin.id, role: 'ADMIN', clientId: null, trainerId: null }).accessToken;
+  const token = signTokens({
+    id: admin.id,
+    role: 'ADMIN',
+    clientId: null,
+    trainerId: null,
+  }).accessToken;
   const server = createApp().listen(0);
   const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 
   const rows: string[] = [];
-  const counts = await prisma.$queryRaw<Array<{ workouts: number; bookings: number; visits: number; payments: number }>>`
+  const counts = await prisma.$queryRaw<
+    Array<{ workouts: number; bookings: number; visits: number; payments: number }>
+  >`
     SELECT (SELECT COUNT(*) FROM workouts)::int AS workouts, (SELECT COUNT(*) FROM bookings)::int AS bookings,
            (SELECT COUNT(*) FROM visits)::int AS visits, (SELECT COUNT(*) FROM payments)::int AS payments`;
 
@@ -84,14 +128,17 @@ async function main(): Promise<void> {
     for (const s of scenarios) before.set(s.name, await measure(base, s, token, concurrency));
 
     initRedis(env.REDIS_URL);
-    for (let i = 0; i < 50 && (await redisStatus()) !== 'up'; i += 1) await new Promise((r) => setTimeout(r, 100));
+    for (let i = 0; i < 50 && (await redisStatus()) !== 'up'; i += 1)
+      await new Promise((r) => setTimeout(r, 100));
     if ((await redisStatus()) !== 'up') throw new Error('Redis недоступен для замера');
     await deleteByPattern('schedule:*');
     await deleteByPattern('dash:*');
     for (const s of scenarios) {
       const after = await measure(base, s, token, concurrency);
       const b = before.get(s.name)!;
-      rows.push(`| ${concurrency} | ${s.name} | ${f(b.p50)} | ${f(b.p95)} | ${f(after.p50)} | ${f(after.p95)} | ${f(b.p50 / after.p50)}x | ${after.hits}/${after.total} |`);
+      rows.push(
+        `| ${concurrency} | ${s.name} | ${f(b.p50)} | ${f(b.p95)} | ${f(after.p50)} | ${f(after.p95)} | ${f(b.p50 / after.p50)}x | ${after.hits}/${after.total} |`,
+      );
     }
     await closeRedis();
   }

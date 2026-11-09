@@ -32,7 +32,10 @@ const profileSchema = z.object({
   specialization: z.string().trim().min(2).max(150).optional(),
   bio: z.string().max(4000).nullable().optional(),
 });
-const changePasswordSchema = z.object({ currentPassword: z.string().min(1), newPassword: password });
+const changePasswordSchema = z.object({
+  currentPassword: z.string().min(1),
+  newPassword: password,
+});
 
 function setRefreshCookie(res: Response, token: string): void {
   res.cookie(REFRESH_COOKIE, token, {
@@ -46,7 +49,9 @@ function setRefreshCookie(res: Response, token: string): void {
 
 function refreshTokenFrom(req: Request): string | undefined {
   const body = parse(refreshSchema, req.body);
-  return body?.refreshToken ?? (req.cookies as Record<string, string> | undefined)?.[REFRESH_COOKIE];
+  return (
+    body?.refreshToken ?? (req.cookies as Record<string, string> | undefined)?.[REFRESH_COOKIE]
+  );
 }
 
 export const authController = {

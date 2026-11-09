@@ -45,30 +45,64 @@ export interface TestUser {
 
 export const bearer = (u: { token: string }) => ({ Authorization: `Bearer ${u.token}` });
 
-function tokenOf(userId: number, role: Role, clientId: number | null, trainerId: number | null): string {
+function tokenOf(
+  userId: number,
+  role: Role,
+  clientId: number | null,
+  trainerId: number | null,
+): string {
   return signTokens({ id: userId, role, clientId, trainerId }).accessToken;
 }
 
 export async function makeClient(name = 'Тестовый Клиент'): Promise<TestUser> {
   const email = `t_${uid()}@test.fit`;
   const user = await prisma.user.create({
-    data: { email, passwordHash: PASSWORD_HASH, role: 'CLIENT', fullName: name, client: { create: {} } },
+    data: {
+      email,
+      passwordHash: PASSWORD_HASH,
+      role: 'CLIENT',
+      fullName: name,
+      client: { create: {} },
+    },
     include: { client: true },
   });
-  return { userId: user.id, clientId: user.client!.id, trainerId: null, email, role: 'CLIENT', token: tokenOf(user.id, 'CLIENT', user.client!.id, null) };
+  return {
+    userId: user.id,
+    clientId: user.client!.id,
+    trainerId: null,
+    email,
+    role: 'CLIENT',
+    token: tokenOf(user.id, 'CLIENT', user.client!.id, null),
+  };
 }
 
 export async function makeTrainer(name = 'Тестовый Тренер'): Promise<TestUser> {
   const email = `tr_${uid()}@test.fit`;
   const user = await prisma.user.create({
-    data: { email, passwordHash: PASSWORD_HASH, role: 'TRAINER', fullName: name, trainer: { create: { specialization: 'Тест' } } },
+    data: {
+      email,
+      passwordHash: PASSWORD_HASH,
+      role: 'TRAINER',
+      fullName: name,
+      trainer: { create: { specialization: 'Тест' } },
+    },
     include: { trainer: true },
   });
-  return { userId: user.id, clientId: null, trainerId: user.trainer!.id, email, role: 'TRAINER', token: tokenOf(user.id, 'TRAINER', null, user.trainer!.id) };
+  return {
+    userId: user.id,
+    clientId: null,
+    trainerId: user.trainer!.id,
+    email,
+    role: 'TRAINER',
+    token: tokenOf(user.id, 'TRAINER', null, user.trainer!.id),
+  };
 }
 
 export async function seededUser(email: string): Promise<TestUser> {
-  const user = await prisma.user.findUniqueOrThrow({ where: { email }, include: { client: true, trainer: true } });
+  const user = await prisma.user.findUniqueOrThrow({
+    where: { email },
+    include: { client: true, trainer: true },
+  });
   return {
     userId: user.id,
     clientId: user.client?.id ?? null,
@@ -83,7 +117,10 @@ export const admin = () => seededUser('admin@bison.fit');
 export const manager = () => seededUser('manager@bison.fit');
 
 export async function baseType(): Promise<{ typeId: number; serviceId: number }> {
-  const t = await prisma.workoutType.findFirstOrThrow({ where: { isPersonal: false }, orderBy: { id: 'asc' } });
+  const t = await prisma.workoutType.findFirstOrThrow({
+    where: { isPersonal: false },
+    orderBy: { id: 'asc' },
+  });
   return { typeId: t.id, serviceId: t.serviceId };
 }
 
@@ -102,10 +139,23 @@ export interface WorkoutFixture {
   capacity: number;
 }
 
-export async function makeWorkout(opts: { startInHours?: number; durationMin?: number; capacity?: number; typeId?: number; trainerId?: number; roomId?: number } = {}): Promise<WorkoutFixture> {
+export async function makeWorkout(
+  opts: {
+    startInHours?: number;
+    durationMin?: number;
+    capacity?: number;
+    typeId?: number;
+    trainerId?: number;
+    roomId?: number;
+  } = {},
+): Promise<WorkoutFixture> {
   const capacity = opts.capacity ?? 5;
-  const type = opts.typeId ? await prisma.workoutType.findUniqueOrThrow({ where: { id: opts.typeId } }) : await prisma.workoutType.findFirstOrThrow({ where: { isPersonal: false } });
-  const room = opts.roomId ? await prisma.room.findUniqueOrThrow({ where: { id: opts.roomId } }) : await prisma.room.create({ data: { name: `Зал ${uid()}`, capacity: Math.max(capacity, 1) } });
+  const type = opts.typeId
+    ? await prisma.workoutType.findUniqueOrThrow({ where: { id: opts.typeId } })
+    : await prisma.workoutType.findFirstOrThrow({ where: { isPersonal: false } });
+  const room = opts.roomId
+    ? await prisma.room.findUniqueOrThrow({ where: { id: opts.roomId } })
+    : await prisma.room.create({ data: { name: `Зал ${uid()}`, capacity: Math.max(capacity, 1) } });
   let trainerId = opts.trainerId;
   if (!trainerId) {
     const t = await makeTrainer();
@@ -113,8 +163,19 @@ export async function makeWorkout(opts: { startInHours?: number; durationMin?: n
   }
   const start = new Date(Date.now() + (opts.startInHours ?? 48) * HOUR);
   const end = new Date(start.getTime() + (opts.durationMin ?? 60) * 60_000);
-  const w = await prisma.workout.create({ data: { typeId: type.id, roomId: room.id, trainerId, startTime: start, endTime: end, capacity } });
-  return { id: w.id, roomId: room.id, trainerId, typeId: type.id, serviceId: type.serviceId, startTime: start, endTime: end, capacity };
+  const w = await prisma.workout.create({
+    data: { typeId: type.id, roomId: room.id, trainerId, startTime: start, endTime: end, capacity },
+  });
+  return {
+    id: w.id,
+    roomId: room.id,
+    trainerId,
+    typeId: type.id,
+    serviceId: type.serviceId,
+    startTime: start,
+    endTime: end,
+    capacity,
+  };
 }
 
 export interface MembershipOpts {
@@ -126,7 +187,11 @@ export interface MembershipOpts {
   visitsUsed?: number;
 }
 
-export async function makeMembership(clientId: number, serviceId: number, opts: MembershipOpts = {}): Promise<number> {
+export async function makeMembership(
+  clientId: number,
+  serviceId: number,
+  opts: MembershipOpts = {},
+): Promise<number> {
   const today = new Date(Math.floor(Date.now() / DAY) * DAY);
   const plan = await prisma.membership.create({
     data: {
@@ -151,7 +216,9 @@ export async function makeMembership(clientId: number, serviceId: number, opts: 
 }
 
 export async function freeSeats(workoutId: number): Promise<number> {
-  const rows = await prisma.$queryRaw<Array<{ free: number }>>`SELECT free FROM v_workout_free_seats WHERE workout_id = ${workoutId}`;
+  const rows = await prisma.$queryRaw<
+    Array<{ free: number }>
+  >`SELECT free FROM v_workout_free_seats WHERE workout_id = ${workoutId}`;
   return rows[0].free;
 }
 

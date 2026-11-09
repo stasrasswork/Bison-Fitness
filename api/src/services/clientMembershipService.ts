@@ -38,17 +38,23 @@ export const clientMembershipService = {
 
   async assertAccess(user: AuthUser, id: number) {
     const row = await this.get(id);
-    if (user.role === 'CLIENT' && user.clientId !== row.clientId) throw forbidden('Абонемент принадлежит другому клиенту');
+    if (user.role === 'CLIENT' && user.clientId !== row.clientId)
+      throw forbidden('Абонемент принадлежит другому клиенту');
     return row;
   },
 
   async purchase(input: PurchaseInput) {
-    const client = await prisma.client.findUnique({ where: { id: input.clientId }, include: { user: true } });
+    const client = await prisma.client.findUnique({
+      where: { id: input.clientId },
+      include: { user: true },
+    });
     if (!client) throw notFound('Клиент не найден');
-    if (!client.user.isActive) throw new AppError(403, 'ACCOUNT_DISABLED', 'Учётная запись клиента деактивирована');
+    if (!client.user.isActive)
+      throw new AppError(403, 'ACCOUNT_DISABLED', 'Учётная запись клиента деактивирована');
     const plan = await prisma.membership.findUnique({ where: { id: input.membershipId } });
     if (!plan) throw notFound('Вид абонемента не найден');
-    if (!plan.isActive) throw unprocessable('VALIDATION_ERROR', 'Этот вид абонемента снят с продажи');
+    if (!plan.isActive)
+      throw unprocessable('VALIDATION_ERROR', 'Этот вид абонемента снят с продажи');
 
     const today = todayUtc();
     let startDate = input.startDate ? parseDateOnly(input.startDate) : today;
@@ -56,12 +62,23 @@ export const clientMembershipService = {
 
     if (input.renewOfId !== undefined) {
       const prev = await membershipRepository.getById(input.renewOfId);
-      if (!prev || prev.clientId !== input.clientId) throw notFound('Продлеваемый абонемент не найден');
-      if (prev.status === 'CANCELLED') throw unprocessable('VALIDATION_ERROR', 'Отменённый абонемент продлить нельзя, оформите новый');
+      if (!prev || prev.clientId !== input.clientId)
+        throw notFound('Продлеваемый абонемент не найден');
+      if (prev.status === 'CANCELLED')
+        throw unprocessable(
+          'VALIDATION_ERROR',
+          'Отменённый абонемент продлить нельзя, оформите новый',
+        );
       startDate = maxDate(today, addDays(prev.endDate, 1));
       purpose = 'RENEWAL';
-    } else if (startDate.getTime() < today.getTime() || startDate.getTime() > addDays(today, MAX_FUTURE_START_DAYS).getTime()) {
-      throw unprocessable('VALIDATION_ERROR', 'Дата начала не может быть в прошлом или позже чем через год');
+    } else if (
+      startDate.getTime() < today.getTime() ||
+      startDate.getTime() > addDays(today, MAX_FUTURE_START_DAYS).getTime()
+    ) {
+      throw unprocessable(
+        'VALIDATION_ERROR',
+        'Дата начала не может быть в прошлом или позже чем через год',
+      );
     }
 
     const amount = input.pay.amount ?? Number(plan.price);
@@ -72,15 +89,34 @@ export const clientMembershipService = {
         include: paymentInclude,
       });
       await invalidateDashboards();
-      throw new AppError(402, 'PAYMENT_FAILED', 'Оплата отклонена. Абонемент не оформлен, попробуйте ещё раз', { paymentId: failed.id });
+      throw new AppError(
+        402,
+        'PAYMENT_FAILED',
+        'Оплата отклонена. Абонемент не оформлен, попробуйте ещё раз',
+        { paymentId: failed.id },
+      );
     }
 
     const created = await prisma.$transaction(async (tx) => {
       const cm = await tx.clientMembership.create({
-        data: { clientId: input.clientId, membershipId: plan.id, startDate, endDate: addDays(startDate, plan.durationDays), status: 'ACTIVE' },
+        data: {
+          clientId: input.clientId,
+          membershipId: plan.id,
+          startDate,
+          endDate: addDays(startDate, plan.durationDays),
+          status: 'ACTIVE',
+        },
       });
       const payment = await tx.payment.create({
-        data: { clientId: input.clientId, clientMembershipId: cm.id, amount, method: input.pay.method, status: 'PAID', purpose, paidAt: new Date() },
+        data: {
+          clientId: input.clientId,
+          clientMembershipId: cm.id,
+          amount,
+          method: input.pay.method,
+          status: 'PAID',
+          purpose,
+          paidAt: new Date(),
+        },
         include: paymentInclude,
       });
       return { cmId: cm.id, payment };
@@ -94,7 +130,8 @@ export const clientMembershipService = {
 
   async cancel(id: number) {
     const row = await this.get(id);
-    if (row.status === 'CANCELLED') throw new AppError(409, 'ALREADY_CANCELLED', 'Абонемент уже отменён');
+    if (row.status === 'CANCELLED')
+      throw new AppError(409, 'ALREADY_CANCELLED', 'Абонемент уже отменён');
     const affected = await prisma.$transaction(async (tx) => {
       await tx.clientMembership.update({ where: { id }, data: { status: 'CANCELLED' } });
       return bookingRepository.cancelActive(tx, { clientMembershipId: id });

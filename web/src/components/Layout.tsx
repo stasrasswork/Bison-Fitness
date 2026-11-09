@@ -5,7 +5,10 @@ import type { Role } from '../api/types';
 import { ROLE_LABEL } from '../api/format';
 import { LogoMark } from './Logo';
 
-interface NavItem { to: string; label: string }
+interface NavItem {
+  to: string;
+  label: string;
+}
 
 function navFor(role: Role | null): NavItem[] {
   switch (role) {
@@ -16,7 +19,10 @@ function navFor(role: Role | null): NavItem[] {
         { to: '/cabinet/memberships', label: 'Личный кабинет' },
       ];
     case 'TRAINER':
-      return [{ to: '/trainer', label: 'Моё расписание' }, { to: '/workouts', label: 'Расписание клуба' }];
+      return [
+        { to: '/trainer', label: 'Моё расписание' },
+        { to: '/workouts', label: 'Расписание клуба' },
+      ];
     case 'ADMIN':
       return [
         { to: '/analytics/summary', label: 'Дашборды' },
@@ -28,7 +34,10 @@ function navFor(role: Role | null): NavItem[] {
         { to: '/admin/settings', label: 'Настройки' },
       ];
     case 'MANAGER':
-      return [{ to: '/analytics/summary', label: 'Дашборды' }, { to: '/settings', label: 'Настройки' }];
+      return [
+        { to: '/analytics/summary', label: 'Дашборды' },
+        { to: '/settings', label: 'Настройки' },
+      ];
     default:
       return [
         { to: '/', label: 'Главная' },
@@ -79,11 +88,19 @@ export function Layout() {
             <span />
             <span />
           </button>
-          <nav id="main-nav" className={'nav' + (open ? ' nav-open' : '')} aria-label="Основное меню">
+          <nav
+            id="main-nav"
+            className={'nav' + (open ? ' nav-open' : '')}
+            aria-label="Основное меню"
+          >
             <ul className="nav-links">
               {items.map((i) => (
                 <li key={i.to}>
-                  <NavLink to={i.to} end={i.to === '/'} className={({ isActive }) => 'nav-link' + (isActive ? ' active' : '')}>
+                  <NavLink
+                    to={i.to}
+                    end={i.to === '/'}
+                    className={({ isActive }) => 'nav-link' + (isActive ? ' active' : '')}
+                  >
                     {i.label}
                   </NavLink>
                 </li>
@@ -92,7 +109,11 @@ export function Layout() {
             <div className="nav-user">
               {user ? (
                 <>
-                  <Link to={user.role === 'CLIENT' ? '/cabinet/profile' : '/profile'} className="user-chip" title="Профиль">
+                  <Link
+                    to={user.role === 'CLIENT' ? '/cabinet/profile' : '/profile'}
+                    className="user-chip"
+                    title="Профиль"
+                  >
                     <span className="user-name">{user.fullName}</span>
                     <span className="user-role">{ROLE_LABEL[user.role]}</span>
                   </Link>
@@ -123,7 +144,9 @@ export function Layout() {
             <LogoMark size={28} />
             <span>Bison Fitness</span>
           </div>
-          <p>Фитнес-клуб Bison Fitness. Минск, пр-т Независимости, 1. Ежедневно с 07:00 до 23:00.</p>
+          <p>
+            Фитнес-клуб Bison Fitness. Минск, пр-т Независимости, 1. Ежедневно с 07:00 до 23:00.
+          </p>
           <p className="muted">© 2026 Bison Fitness. Учебный проект: оплата в демо-режиме.</p>
         </div>
       </footer>
@@ -135,7 +158,11 @@ function SubNav({ items }: { items: NavItem[] }) {
   return (
     <nav className="subnav" aria-label="Разделы">
       {items.map((i) => (
-        <NavLink key={i.to} to={i.to} className={({ isActive }) => 'subnav-link' + (isActive ? ' active' : '')}>
+        <NavLink
+          key={i.to}
+          to={i.to}
+          className={({ isActive }) => 'subnav-link' + (isActive ? ' active' : '')}
+        >
           {i.label}
         </NavLink>
       ))}

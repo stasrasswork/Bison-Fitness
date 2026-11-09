@@ -27,8 +27,16 @@ export interface TokenPair {
 }
 
 export function signTokens(user: AuthUser): TokenPair {
-  const access: AccessPayload = { sub: String(user.id), role: user.role, cid: user.clientId, tid: user.trainerId, typ: 'access' };
-  const accessToken = jwt.sign(access, env.JWT_ACCESS_SECRET, { expiresIn: ttlToSeconds(env.JWT_ACCESS_TTL) });
+  const access: AccessPayload = {
+    sub: String(user.id),
+    role: user.role,
+    cid: user.clientId,
+    tid: user.trainerId,
+    typ: 'access',
+  };
+  const accessToken = jwt.sign(access, env.JWT_ACCESS_SECRET, {
+    expiresIn: ttlToSeconds(env.JWT_ACCESS_TTL),
+  });
   const refreshToken = jwt.sign({ sub: String(user.id), typ: 'refresh' }, env.JWT_REFRESH_SECRET, {
     expiresIn: ttlToSeconds(env.JWT_REFRESH_TTL),
     jwtid: randomUUID(),
@@ -43,7 +51,8 @@ export function verifyAccessToken(token: string): AuthUser {
     return { id: Number(p.sub), role: p.role, clientId: p.cid, trainerId: p.tid };
   } catch (err) {
     if (err instanceof AppError) throw err;
-    if (err instanceof jwt.TokenExpiredError) throw new AppError(401, 'TOKEN_EXPIRED', 'Срок действия токена истёк');
+    if (err instanceof jwt.TokenExpiredError)
+      throw new AppError(401, 'TOKEN_EXPIRED', 'Срок действия токена истёк');
     throw unauthorized('Недействительный токен');
   }
 }
@@ -61,7 +70,8 @@ export function verifyRefreshToken(token: string): RefreshClaims {
     return { userId: Number(p.sub), jti: p.jti, expiresAt: p.exp };
   } catch (err) {
     if (err instanceof AppError) throw err;
-    if (err instanceof jwt.TokenExpiredError) throw new AppError(401, 'TOKEN_EXPIRED', 'Срок действия токена истёк');
+    if (err instanceof jwt.TokenExpiredError)
+      throw new AppError(401, 'TOKEN_EXPIRED', 'Срок действия токена истёк');
     throw unauthorized('Недействительный токен');
   }
 }

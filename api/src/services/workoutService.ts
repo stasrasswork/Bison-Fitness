@@ -4,7 +4,14 @@ import { workoutRepository, type WorkoutRow } from '../repositories/workoutRepos
 import { toWorkoutDto, type WorkoutDto } from './workoutDto.js';
 import { cached, TTL, type CacheStatus } from '../cache/cache.js';
 import { invalidateAfterScheduleChange, scheduleKey } from '../cache/invalidation.js';
-import { DAY_MS, addDays, minskDayStart, minskDateOf, parseDateOnly, weekRange } from '../utils/dates.js';
+import {
+  DAY_MS,
+  addDays,
+  minskDayStart,
+  minskDateOf,
+  parseDateOnly,
+  weekRange,
+} from '../utils/dates.js';
 import type { AuthUser } from '../types.js';
 
 interface ScheduleQuery {
@@ -37,7 +44,10 @@ interface WorkoutInput {
 }
 
 async function ensureRefs(input: Partial<WorkoutInput>): Promise<void> {
-  if (input.typeId !== undefined && !(await prisma.workoutType.findUnique({ where: { id: input.typeId } }))) {
+  if (
+    input.typeId !== undefined &&
+    !(await prisma.workoutType.findUnique({ where: { id: input.typeId } }))
+  ) {
     throw unprocessable('VALIDATION_ERROR', 'Тип тренировки не найден');
   }
   if (input.roomId !== undefined) {
@@ -63,7 +73,8 @@ export const workoutService = {
     };
 
     if (q.from && q.to) {
-      if (q.to.getTime() <= q.from.getTime()) throw unprocessable('VALIDATION_ERROR', 'Дата окончания периода должна быть позже начала');
+      if (q.to.getTime() <= q.from.getTime())
+        throw unprocessable('VALIDATION_ERROR', 'Дата окончания периода должна быть позже начала');
       if (q.to.getTime() - q.from.getTime() > MAX_RANGE_DAYS * DAY_MS) {
         throw unprocessable('VALIDATION_ERROR', `Период не может превышать ${MAX_RANGE_DAYS} дней`);
       }
@@ -75,11 +86,17 @@ export const workoutService = {
       };
     }
 
-    const anchor = q.date ? parseDateOnly(q.date) : q.week ? parseDateOnly(q.week) : minskDateOf(new Date());
+    const anchor = q.date
+      ? parseDateOnly(q.date)
+      : q.week
+        ? parseDateOnly(q.week)
+        : minskDateOf(new Date());
     const { fromInstant, toInstant, label } = weekRange(anchor);
     const key = scheduleKey(label, q.roomId, q.typeId, q.trainerId);
     const { value, status } = await cached<WorkoutDto[]>(key, TTL.schedule, async () =>
-      (await workoutRepository.list({ from: fromInstant, to: toInstant, ...baseFilter })).map(toWorkoutDto),
+      (await workoutRepository.list({ from: fromInstant, to: toInstant, ...baseFilter })).map(
+        toWorkoutDto,
+      ),
     );
 
     let items = value;
@@ -95,7 +112,12 @@ export const workoutService = {
     }
     return {
       items: postFilter(items),
-      meta: { from: from.toISOString(), to: to.toISOString(), week: label, cached: status === 'HIT' },
+      meta: {
+        from: from.toISOString(),
+        to: to.toISOString(),
+        week: label,
+        cached: status === 'HIT',
+      },
       cache: status,
     };
   },
@@ -111,7 +133,10 @@ export const workoutService = {
     const room = await prisma.room.findUniqueOrThrow({ where: { id: input.roomId } });
     const capacity = input.capacity ?? room.capacity;
     if (capacity > room.capacity) {
-      throw unprocessable('CAPACITY_EXCEEDS_ROOM', `Вместимость занятия больше вместимости зала (${room.capacity})`);
+      throw unprocessable(
+        'CAPACITY_EXCEEDS_ROOM',
+        `Вместимость занятия больше вместимости зала (${room.capacity})`,
+      );
     }
     const created = await prisma.workout.create({ data: { ...input, capacity } });
     await invalidateAfterScheduleChange(created.startTime);
@@ -121,15 +146,22 @@ export const workoutService = {
   async update(id: number, input: Partial<WorkoutInput>): Promise<WorkoutDto> {
     const current = await prisma.workout.findUnique({ where: { id } });
     if (!current) throw notFound('Занятие не найдено');
-    if (current.status !== 'SCHEDULED') throw conflict('WORKOUT_NOT_BOOKABLE', 'Отменённое или завершённое занятие нельзя изменить');
+    if (current.status !== 'SCHEDULED')
+      throw conflict('WORKOUT_NOT_BOOKABLE', 'Отменённое или завершённое занятие нельзя изменить');
     await ensureRefs(input);
     const start = input.startTime ?? current.startTime;
     const end = input.endTime ?? current.endTime;
-    if (end.getTime() <= start.getTime()) throw unprocessable('VALIDATION_ERROR', 'Время окончания должно быть позже времени начала');
+    if (end.getTime() <= start.getTime())
+      throw unprocessable('VALIDATION_ERROR', 'Время окончания должно быть позже времени начала');
     if (input.capacity !== undefined || input.roomId !== undefined) {
-      const room = await prisma.room.findUniqueOrThrow({ where: { id: input.roomId ?? current.roomId } });
+      const room = await prisma.room.findUniqueOrThrow({
+        where: { id: input.roomId ?? current.roomId },
+      });
       if ((input.capacity ?? current.capacity) > room.capacity) {
-        throw unprocessable('CAPACITY_EXCEEDS_ROOM', `Вместимость занятия больше вместимости зала (${room.capacity})`);
+        throw unprocessable(
+          'CAPACITY_EXCEEDS_ROOM',
+          `Вместимость занятия больше вместимости зала (${room.capacity})`,
+        );
       }
     }
     await prisma.workout.update({ where: { id }, data: input });
@@ -149,9 +181,16 @@ export const workoutService = {
   async remove(id: number): Promise<void> {
     const current = await prisma.workout.findUnique({ where: { id } });
     if (!current) throw notFound('Занятие не найдено');
-    const [bookings, visits] = await Promise.all([prisma.booking.count({ where: { workoutId: id } }), prisma.visit.count({ where: { workoutId: id } })]);
+    const [bookings, visits] = await Promise.all([
+      prisma.booking.count({ where: { workoutId: id } }),
+      prisma.visit.count({ where: { workoutId: id } }),
+    ]);
     if (bookings + visits > 0) {
-      throw new AppError(409, 'RESOURCE_IN_USE', 'На занятие есть записи или посещения, используйте отмену занятия');
+      throw new AppError(
+        409,
+        'RESOURCE_IN_USE',
+        'На занятие есть записи или посещения, используйте отмену занятия',
+      );
     }
     await prisma.workout.delete({ where: { id } });
     await invalidateAfterScheduleChange(current.startTime);
@@ -160,7 +199,8 @@ export const workoutService = {
   async assertCanManageRoster(user: AuthUser, workoutId: number): Promise<WorkoutRow> {
     const row = await workoutRepository.getById(workoutId);
     if (!row) throw notFound('Занятие не найдено');
-    if (user.role === 'TRAINER' && user.trainerId !== row.trainer_id) throw forbidden('Занятие проводит другой тренер');
+    if (user.role === 'TRAINER' && user.trainerId !== row.trainer_id)
+      throw forbidden('Занятие проводит другой тренер');
     return row;
   },
 
@@ -188,7 +228,13 @@ export const workoutService = {
   },
 
   async trainerSchedule(trainerId: number, from: Date, to: Date, page: number, pageSize: number) {
-    const { rows, total } = await workoutRepository.trainerWorkouts(trainerId, from, to, (page - 1) * pageSize, pageSize);
+    const { rows, total } = await workoutRepository.trainerWorkouts(
+      trainerId,
+      from,
+      to,
+      (page - 1) * pageSize,
+      pageSize,
+    );
     return { items: rows.map(toWorkoutDto), meta: { page, pageSize, total } };
   },
 };

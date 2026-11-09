@@ -24,7 +24,11 @@ export const settingsService = {
   async update(key: string, value: string) {
     const existing = await prisma.setting.findUnique({ where: { key } });
     if (!existing) throw notFound('Настройка не найдена');
-    if (!/^\d{1,6}$/.test(value)) throw unprocessable('VALIDATION_ERROR', 'Значение настройки должно быть целым неотрицательным числом');
+    if (!/^\d{1,6}$/.test(value))
+      throw unprocessable(
+        'VALIDATION_ERROR',
+        'Значение настройки должно быть целым неотрицательным числом',
+      );
     return prisma.setting.update({ where: { key }, data: { value } });
   },
 };

@@ -16,40 +16,95 @@ const orNull = (v: unknown) => (String(v ?? '').trim() === '' ? null : String(v)
 
 export function ClientsPage() {
   const cfg: CrudConfig<ClientRow> = {
-    title: 'Клиенты', subtitle: 'Карточки клиентов, оформление абонементов и записи от имени клиента.', singular: 'клиент', endpoint: '/clients', queryKey: 'clients',
-    canDelete: false, paged: true, searchable: true, isActive: (r) => r.isActive, rowName: (r) => r.fullName,
-    rowExtra: (r) => <Link className="btn btn-primary btn-sm" to={'/admin/clients/' + r.id}>Карточка</Link>,
+    title: 'Клиенты',
+    subtitle: 'Карточки клиентов, оформление абонементов и записи от имени клиента.',
+    singular: 'клиент',
+    endpoint: '/clients',
+    queryKey: 'clients',
+    canDelete: false,
+    paged: true,
+    searchable: true,
+    isActive: (r) => r.isActive,
+    rowName: (r) => r.fullName,
+    rowExtra: (r) => (
+      <Link className="btn btn-primary btn-sm" to={'/admin/clients/' + r.id}>
+        Карточка
+      </Link>
+    ),
     columns: [
       { header: 'ФИО', render: (r) => r.fullName },
       { header: 'E-mail', render: (r) => r.email },
       { header: 'Телефон', render: (r) => r.phone ?? '-' },
       {
         header: 'Абонемент',
-        render: (r) => (r.activeMembership ? r.activeMembership.name + ' до ' + fmtDate(r.activeMembership.endDate) : <span className="muted">Нет действующего</span>),
+        render: (r) =>
+          r.activeMembership ? (
+            r.activeMembership.name + ' до ' + fmtDate(r.activeMembership.endDate)
+          ) : (
+            <span className="muted">Нет действующего</span>
+          ),
       },
       { header: 'Регистрация', render: (r) => fmtDate(r.registeredAt) },
     ],
     fields: [
       { name: 'fullName', label: 'ФИО', type: 'text', required: true, minLength: 3 },
       { name: 'email', label: 'E-mail', type: 'email', required: true, on: 'create' },
-      { name: 'password', label: 'Пароль', type: 'password', required: true, on: 'create', hint: 'Не менее 8 символов, буква и цифра' },
+      {
+        name: 'password',
+        label: 'Пароль',
+        type: 'password',
+        required: true,
+        on: 'create',
+        hint: 'Не менее 8 символов, буква и цифра',
+      },
       { name: 'phone', label: 'Телефон', type: 'text' },
       { name: 'birthDate', label: 'Дата рождения', type: 'text', hint: 'Формат ГГГГ-ММ-ДД' },
       { name: 'notes', label: 'Заметки', type: 'textarea' },
     ],
-    initial: (r) => ({ fullName: r?.fullName ?? '', email: '', password: '', phone: r?.phone ?? '', birthDate: r?.birthDate ? r.birthDate.slice(0, 10) : '', notes: r?.notes ?? '' }),
+    initial: (r) => ({
+      fullName: r?.fullName ?? '',
+      email: '',
+      password: '',
+      phone: r?.phone ?? '',
+      birthDate: r?.birthDate ? r.birthDate.slice(0, 10) : '',
+      notes: r?.notes ?? '',
+    }),
     toBody: (v, isEdit) => {
-      const base: Record<string, unknown> = { fullName: String(v.fullName).trim(), phone: orNull(v.phone), notes: orNull(v.notes) };
+      const base: Record<string, unknown> = {
+        fullName: String(v.fullName).trim(),
+        phone: orNull(v.phone),
+        notes: orNull(v.notes),
+      };
       if (orNull(v.birthDate)) base.birthDate = orNull(v.birthDate);
-      return isEdit ? base : { ...base, email: String(v.email).trim(), password: String(v.password), phone: orNull(v.phone) ?? undefined };
+      return isEdit
+        ? base
+        : {
+            ...base,
+            email: String(v.email).trim(),
+            password: String(v.password),
+            phone: orNull(v.phone) ?? undefined,
+          };
     },
   };
   return <CrudPage cfg={cfg} />;
 }
 
-function IssueModal({ clientId, renewOf, onClose, onDone }: { clientId: number; renewOf: ClientMembership | null; onClose: () => void; onDone: () => void }) {
+function IssueModal({
+  clientId,
+  renewOf,
+  onClose,
+  onDone,
+}: {
+  clientId: number;
+  renewOf: ClientMembership | null;
+  onClose: () => void;
+  onDone: () => void;
+}) {
   const toast = useToast();
-  const plans = useQuery({ queryKey: ['memberships'], queryFn: () => api.get<Membership[]>('/memberships') });
+  const plans = useQuery({
+    queryKey: ['memberships'],
+    queryFn: () => api.get<Membership[]>('/memberships'),
+  });
   const [membershipId, setMembershipId] = useState(renewOf ? String(renewOf.membershipId) : '');
   const [startDate, setStartDate] = useState(todayIso());
   const [method, setMethod] = useState('CASH');
@@ -62,10 +117,19 @@ function IssueModal({ clientId, renewOf, onClose, onDone }: { clientId: number; 
       if (membershipId) body.membershipId = Number(membershipId);
       if (amount.trim()) body.amount = Number(amount);
       if (!renewOf) body.startDate = startDate;
-      return api.post(renewOf ? '/clients/' + clientId + '/memberships/' + renewOf.id + '/renew' : '/clients/' + clientId + '/memberships', body);
+      return api.post(
+        renewOf
+          ? '/clients/' + clientId + '/memberships/' + renewOf.id + '/renew'
+          : '/clients/' + clientId + '/memberships',
+        body,
+      );
     },
     onSuccess: () => {
-      toast.success(renewOf ? 'Абонемент продлён, платёж зарегистрирован' : 'Абонемент оформлен, платёж зарегистрирован');
+      toast.success(
+        renewOf
+          ? 'Абонемент продлён, платёж зарегистрирован'
+          : 'Абонемент оформлен, платёж зарегистрирован',
+      );
       onDone();
     },
     onError: (e) => setError(errorText(e)),
@@ -91,12 +155,21 @@ function IssueModal({ clientId, renewOf, onClose, onDone }: { clientId: number; 
         <Field label="Вид абонемента">
           <select value={membershipId} onChange={(e) => setMembershipId(e.target.value)}>
             {!renewOf && <option value="">Выберите...</option>}
-            {(plans.data ?? []).map((m) => <option key={m.id} value={m.id}>{m.name} - {fmtMoney(m.price)}</option>)}
+            {(plans.data ?? []).map((m) => (
+              <option key={m.id} value={m.id}>
+                {m.name} - {fmtMoney(m.price)}
+              </option>
+            ))}
           </select>
         </Field>
         {!renewOf && (
           <Field label="Дата начала">
-            <input type="date" min={todayIso()} value={startDate} onChange={(e) => setStartDate(e.target.value)} />
+            <input
+              type="date"
+              min={todayIso()}
+              value={startDate}
+              onChange={(e) => setStartDate(e.target.value)}
+            />
           </Field>
         )}
         <Field label="Способ оплаты">
@@ -107,12 +180,26 @@ function IssueModal({ clientId, renewOf, onClose, onDone }: { clientId: number; 
           </select>
         </Field>
         <Field label="Сумма, BYN" hint="Если не указана, используется цена абонемента">
-          <input type="number" min={0} step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} />
+          <input
+            type="number"
+            min={0}
+            step="0.01"
+            value={amount}
+            onChange={(e) => setAmount(e.target.value)}
+          />
         </Field>
-        {error && <div className="alert alert-error" role="alert">{error}</div>}
+        {error && (
+          <div className="alert alert-error" role="alert">
+            {error}
+          </div>
+        )}
         <div className="form-actions">
-          <button type="button" className="btn btn-secondary" onClick={onClose}>Отмена</button>
-          <button type="submit" className="btn btn-primary" disabled={save.isPending}>{renewOf ? 'Продлить' : 'Оформить'}</button>
+          <button type="button" className="btn btn-secondary" onClick={onClose}>
+            Отмена
+          </button>
+          <button type="submit" className="btn btn-primary" disabled={save.isPending}>
+            {renewOf ? 'Продлить' : 'Оформить'}
+          </button>
         </div>
       </form>
     </Modal>
@@ -130,16 +217,26 @@ export function ClientDetailPage() {
   const q = useQuery({
     queryKey: ['client', id],
     enabled: valid,
-    queryFn: () => api.get<ClientRow & { notes?: string | null; memberships: ClientMembership[] }>('/clients/' + id),
+    queryFn: () =>
+      api.get<ClientRow & { notes?: string | null; memberships: ClientMembership[] }>(
+        '/clients/' + id,
+      ),
   });
   const bookings = useQuery({
     queryKey: ['bookings', 'client', id],
     enabled: valid,
-    queryFn: () => api.get<Page<Booking>>('/bookings', { clientId: id, sort: 'startTime', order: 'desc', pageSize: 10 }),
+    queryFn: () =>
+      api.get<Page<Booking>>('/bookings', {
+        clientId: id,
+        sort: 'startTime',
+        order: 'desc',
+        pageSize: 10,
+      }),
   });
 
   const refresh = () => {
-    for (const k of ['client', 'bookings', 'payments', 'workouts', 'freezes', 'clients']) qc.invalidateQueries({ queryKey: [k] });
+    for (const k of ['client', 'bookings', 'payments', 'workouts', 'freezes', 'clients'])
+      qc.invalidateQueries({ queryKey: [k] });
   };
   const cancelMembership = useMutation({
     mutationFn: (cm: ClientMembership) => api.post('/client-memberships/' + cm.id + '/cancel'),
@@ -164,24 +261,44 @@ export function ClientDetailPage() {
 
   return (
     <>
-      <p><Link to="/admin/clients">← К списку клиентов</Link></p>
-      {!valid ? <Empty title="Некорректный номер клиента" /> : (
+      <p>
+        <Link to="/admin/clients">← К списку клиентов</Link>
+      </p>
+      {!valid ? (
+        <Empty title="Некорректный номер клиента" />
+      ) : (
         <QueryState q={q}>
           {(c) => (
             <>
               <PageHeader
                 title={c.fullName}
-                subtitle={c.email + (c.phone ? ' · ' + c.phone : '') + ' · клиент с ' + fmtDate(c.registeredAt)}
+                subtitle={
+                  c.email +
+                  (c.phone ? ' · ' + c.phone : '') +
+                  ' · клиент с ' +
+                  fmtDate(c.registeredAt)
+                }
                 actions={
                   <>
-                    <Badge tone={c.isActive ? 'ok' : 'neutral'} label={c.isActive ? 'Активен' : 'Отключён'} />
-                    <button type="button" className="btn btn-primary" onClick={() => setIssue({ renewOf: null })}>Оформить абонемент</button>
+                    <Badge
+                      tone={c.isActive ? 'ok' : 'neutral'}
+                      label={c.isActive ? 'Активен' : 'Отключён'}
+                    />
+                    <button
+                      type="button"
+                      className="btn btn-primary"
+                      onClick={() => setIssue({ renewOf: null })}
+                    >
+                      Оформить абонемент
+                    </button>
                   </>
                 }
               />
               <h2>Абонементы</h2>
               {c.memberships.length === 0 ? (
-                <Empty title="У клиента нет абонементов">Оформите первый абонемент кнопкой выше.</Empty>
+                <Empty title="У клиента нет абонементов">
+                  Оформите первый абонемент кнопкой выше.
+                </Empty>
               ) : (
                 <div className="grid grid-2">
                   {c.memberships.map((cm) => (
@@ -190,13 +307,42 @@ export function ClientDetailPage() {
                       cm={cm}
                       actions={
                         <>
-                          {cm.status === 'ACTIVE' && <button type="button" className="btn btn-secondary btn-sm" onClick={() => setFreezeFor(cm)}>Заморозить</button>}
-                          {cm.status === 'FROZEN' && cm.activeFreeze && (
-                            <button type="button" className="btn btn-secondary btn-sm" disabled={unfreeze.isPending} onClick={() => unfreeze.mutate(cm.activeFreeze!)}>Разморозить</button>
+                          {cm.status === 'ACTIVE' && (
+                            <button
+                              type="button"
+                              className="btn btn-secondary btn-sm"
+                              onClick={() => setFreezeFor(cm)}
+                            >
+                              Заморозить
+                            </button>
                           )}
-                          {cm.status !== 'CANCELLED' && <button type="button" className="btn btn-primary btn-sm" onClick={() => setIssue({ renewOf: cm })}>Продлить</button>}
+                          {cm.status === 'FROZEN' && cm.activeFreeze && (
+                            <button
+                              type="button"
+                              className="btn btn-secondary btn-sm"
+                              disabled={unfreeze.isPending}
+                              onClick={() => unfreeze.mutate(cm.activeFreeze!)}
+                            >
+                              Разморозить
+                            </button>
+                          )}
+                          {cm.status !== 'CANCELLED' && (
+                            <button
+                              type="button"
+                              className="btn btn-primary btn-sm"
+                              onClick={() => setIssue({ renewOf: cm })}
+                            >
+                              Продлить
+                            </button>
+                          )}
                           {(cm.status === 'ACTIVE' || cm.status === 'FROZEN') && (
-                            <button type="button" className="btn btn-danger-outline btn-sm" onClick={() => setCancelFor(cm)}>Отменить</button>
+                            <button
+                              type="button"
+                              className="btn btn-danger-outline btn-sm"
+                              onClick={() => setCancelFor(cm)}
+                            >
+                              Отменить
+                            </button>
                           )}
                         </>
                       }
@@ -205,15 +351,30 @@ export function ClientDetailPage() {
                 </div>
               )}
               <h2>Последние записи</h2>
-              <QueryState q={bookings} isEmpty={(d) => d.items.length === 0} empty={<Empty title="Записей нет" />}>
+              <QueryState
+                q={bookings}
+                isEmpty={(d) => d.items.length === 0}
+                empty={<Empty title="Записей нет" />}
+              >
                 {(d) => (
                   <DataTable
                     rows={d.items}
                     rowKey={(b) => b.id}
                     columns={[
-                      { header: 'Занятие', render: (b) => <Link to={'/admin/workouts/' + b.workoutId}>{b.workout.type.name}</Link> },
-                      { header: 'Дата', render: (b) => fmtDate(b.workout.startTime) + ', ' + timeRange(b.workout) },
-                      { header: 'Статус', render: (b) => <Badge status={b.status} label={BOOKING_STATUS[b.status]} /> },
+                      {
+                        header: 'Занятие',
+                        render: (b) => (
+                          <Link to={'/admin/workouts/' + b.workoutId}>{b.workout.type.name}</Link>
+                        ),
+                      },
+                      {
+                        header: 'Дата',
+                        render: (b) => fmtDate(b.workout.startTime) + ', ' + timeRange(b.workout),
+                      },
+                      {
+                        header: 'Статус',
+                        render: (b) => <Badge status={b.status} label={BOOKING_STATUS[b.status]} />,
+                      },
                       { header: 'Создана', render: (b) => fmtDateTime(b.createdAt) },
                     ]}
                   />
@@ -249,7 +410,11 @@ export function ClientDetailPage() {
       {cancelFor && (
         <ConfirmModal
           title="Отмена абонемента"
-          text={'Отменить абонемент «' + cancelFor.name + '»? Активные записи клиента будут отменены. Статус нельзя вернуть.'}
+          text={
+            'Отменить абонемент «' +
+            cancelFor.name +
+            '»? Активные записи клиента будут отменены. Статус нельзя вернуть.'
+          }
           confirmLabel="Отменить абонемент"
           danger
           busy={cancelMembership.isPending}
@@ -260,4 +425,3 @@ export function ClientDetailPage() {
     </>
   );
 }
-

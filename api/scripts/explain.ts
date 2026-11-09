@@ -7,7 +7,9 @@ import { analyticsRepository } from '../src/repositories/analyticsRepository.js'
 import { workoutRepository } from '../src/repositories/workoutRepository.js';
 import { addDays, minskDayStart, parseDateOnly, weekRange } from '../src/utils/dates.js';
 
-const DOCS_DIR = process.env.DOCS_DIR ?? fileURLToPath(new URL('../../../bison-fitness-aux/docs', import.meta.url));
+const DOCS_DIR =
+  process.env.DOCS_DIR ??
+  fileURLToPath(new URL('../../../bison-fitness-aux/docs', import.meta.url));
 const OUT = process.argv.includes('--write') ? path.join(DOCS_DIR, 'explain.md') : null;
 
 interface Captured {
@@ -15,7 +17,9 @@ interface Captured {
   values: unknown[];
 }
 
-const client = prisma as unknown as { $queryRaw: (q: Prisma.Sql, ...rest: unknown[]) => Promise<unknown> };
+const client = prisma as unknown as {
+  $queryRaw: (q: Prisma.Sql, ...rest: unknown[]) => Promise<unknown>;
+};
 const original = client.$queryRaw.bind(prisma);
 
 async function capture(run: () => Promise<unknown>): Promise<Captured> {
@@ -36,7 +40,10 @@ async function capture(run: () => Promise<unknown>): Promise<Captured> {
 async function explain(q: Captured, noSeqScan: boolean): Promise<string> {
   const rows = await prisma.$transaction(async (tx) => {
     if (noSeqScan) await tx.$executeRawUnsafe('SET LOCAL enable_seqscan = off');
-    return tx.$queryRawUnsafe<Array<{ 'QUERY PLAN': string }>>(`EXPLAIN (ANALYZE, BUFFERS) ${q.text}`, ...q.values);
+    return tx.$queryRawUnsafe<Array<{ 'QUERY PLAN': string }>>(
+      `EXPLAIN (ANALYZE, BUFFERS) ${q.text}`,
+      ...q.values,
+    );
   });
   return rows.map((r) => r['QUERY PLAN']).join('\n');
 }
@@ -49,9 +56,8 @@ const week = weekRange(parseDateOnly(today));
 
 const NOTES: Record<string, string> = {
   schedule:
-    'Пояснение. Выборка недели идёт по индексу `idx_workouts_start_room` (Bitmap Index Scan по диапазону `start_time`), число занятых мест считается подзапросом `LATERAL` по `idx_bookings_workout_status` (Index Only Scan, `workout_id = w.id AND status = \'BOOKED\'`), то есть только для занятий выбранной недели. Первоначальный вариант запроса соединял занятия с представлением `v_workout_free_seats`: планировщик агрегировал всю таблицу `bookings` (HashAggregate по 1181 занятию, Seq Scan по 1180 записям, 37 буферов, 2,157 мс), а не только занятия недели; после замены на `LATERAL` время выполнения на тех же данных составило 0,664 мс, и стоимость больше не растёт с размером таблицы записей. Представление остаётся в БД для проверок по одному занятию (`WHERE workout_id = ...`) и для сверки в тестах.',
-  hall:
-    'Пояснение. Период ограничивается условием по `start_time`; это 392 из 1181 занятий (около трети таблицы), поэтому при настройках по умолчанию выбирается Seq Scan, а при запрещённом последовательном чтении - Bitmap Index Scan по `idx_workouts_start_room`; время почти одинаково. На больших объёмах (расписание за годы) выигрыш индекса растёт, так как условие отсекает основную часть таблицы. Подсчёт мест - Index Only Scan по `idx_bookings_workout_status` для каждого занятия периода. Группировка по залу, дню и часу (Europe/Minsk) выполняется HashAggregate/GroupAggregate над уже отобранными строками.',
+    "Пояснение. Выборка недели идёт по индексу `idx_workouts_start_room` (Bitmap Index Scan по диапазону `start_time`), число занятых мест считается подзапросом `LATERAL` по `idx_bookings_workout_status` (Index Only Scan, `workout_id = w.id AND status = 'BOOKED'`), то есть только для занятий выбранной недели. Первоначальный вариант запроса соединял занятия с представлением `v_workout_free_seats`: планировщик агрегировал всю таблицу `bookings` (HashAggregate по 1181 занятию, Seq Scan по 1180 записям, 37 буферов, 2,157 мс), а не только занятия недели; после замены на `LATERAL` время выполнения на тех же данных составило 0,664 мс, и стоимость больше не растёт с размером таблицы записей. Представление остаётся в БД для проверок по одному занятию (`WHERE workout_id = ...`) и для сверки в тестах.",
+  hall: 'Пояснение. Период ограничивается условием по `start_time`; это 392 из 1181 занятий (около трети таблицы), поэтому при настройках по умолчанию выбирается Seq Scan, а при запрещённом последовательном чтении - Bitmap Index Scan по `idx_workouts_start_room`; время почти одинаково. На больших объёмах (расписание за годы) выигрыш индекса растёт, так как условие отсекает основную часть таблицы. Подсчёт мест - Index Only Scan по `idx_bookings_workout_status` для каждого занятия периода. Группировка по залу, дню и часу (Europe/Minsk) выполняется HashAggregate/GroupAggregate над уже отобранными строками.',
   trainer:
     'Пояснение. CTE `wk` читает занятия периода (индекс `idx_workouts_start_room` при отключённом Seq Scan) и считает занятые места по `idx_bookings_workout_status`; `agg` и `uc` группируют по тренеру, тренеры без занятий сохраняются соединением LEFT JOIN. Подсчёт уникальных клиентов использует индекс `idx_bookings_workout_status` / `uq_bookings_active_client_workout`.',
   churn:
@@ -59,7 +65,7 @@ const NOTES: Record<string, string> = {
   'churn-month':
     'Пояснение. Динамика считает `churn_clients(d)` и базу клиентов для 12 дат (концы месяцев) через `generate_series`: 12 вызовов функции по 40 клиентам. Это самый тяжёлый отчёт (порядка 10 мс на 40 клиентах, время растёт пропорционально числу клиентов и месяцев), поэтому он кэшируется на 1 час (`dash:churn:*`, TTL 3600 с). Внутри функции используются индексы `idx_visits_client_visited` и `idx_client_memberships_client_status_end`.',
   sales:
-    'Пояснение. Фильтр `status = \'PAID\' AND paid_at` соответствует частичному индексу `idx_payments_paid_at ... WHERE status = \'PAID\'` (при запрещённом Seq Scan используется Index Scan по нему). Таблица платежей мала (44 строки), поэтому по умолчанию выбирается Seq Scan; при росте таблицы частичный индекс по `paid_at` отсекает платежи вне периода и непроведённые платежи.',
+    "Пояснение. Фильтр `status = 'PAID' AND paid_at` соответствует частичному индексу `idx_payments_paid_at ... WHERE status = 'PAID'` (при запрещённом Seq Scan используется Index Scan по нему). Таблица платежей мала (44 строки), поэтому по умолчанию выбирается Seq Scan; при росте таблицы частичный индекс по `paid_at` отсекает платежи вне периода и непроведённые платежи.",
   attendance:
     'Пояснение. Для каждого занятия периода выполняются коррелированные подзапросы: записи - `idx_bookings_workout_status` (Index Only Scan), посещения - `idx_visits_workout` (Index Scan), поиск непомеченных записей - Bitmap Index Scan по `idx_bookings_workout_status` и Index Scan по `idx_visits_workout`. Группировка по дню (Europe/Minsk) выполняется над отобранными занятиями; результат кэшируется на 10 минут.',
 };
@@ -71,13 +77,46 @@ interface Item {
 }
 
 const items: Item[] = [
-  { key: 'schedule', title: 'Расписание недели (GET /api/workouts?week=)', run: () => workoutRepository.list({ from: week.fromInstant, to: week.toInstant }) },
-  { key: 'hall', title: 'Загрузка залов: ячейки день x час x зал за 30 дней', run: () => analyticsRepository.hallCells({ fromInstant: from, toInstant: to }) },
-  { key: 'trainer', title: 'Загрузка тренеров за 30 дней', run: () => analyticsRepository.trainerLoad({ fromInstant: from, toInstant: to }, 'workoutsCount', 'desc') },
-  { key: 'churn', title: 'Отчёт по оттоку: список клиентов (churn_clients)', run: () => analyticsRepository.churnList(today, 'daysSinceVisit', 'desc') },
-  { key: 'churn-month', title: 'Отчёт по оттоку: динамика по 12 месяцам', run: () => analyticsRepository.churnByMonth(today, 12) },
-  { key: 'sales', title: 'Продажи за год по неделям', run: () => analyticsRepository.salesSeries({ fromInstant: yearFrom, toInstant: to }, 'week') },
-  { key: 'attendance', title: 'Посещаемость за 30 дней по дням', run: () => analyticsRepository.attendanceSeries({ fromInstant: from, toInstant: to }, 'day') },
+  {
+    key: 'schedule',
+    title: 'Расписание недели (GET /api/workouts?week=)',
+    run: () => workoutRepository.list({ from: week.fromInstant, to: week.toInstant }),
+  },
+  {
+    key: 'hall',
+    title: 'Загрузка залов: ячейки день x час x зал за 30 дней',
+    run: () => analyticsRepository.hallCells({ fromInstant: from, toInstant: to }),
+  },
+  {
+    key: 'trainer',
+    title: 'Загрузка тренеров за 30 дней',
+    run: () =>
+      analyticsRepository.trainerLoad(
+        { fromInstant: from, toInstant: to },
+        'workoutsCount',
+        'desc',
+      ),
+  },
+  {
+    key: 'churn',
+    title: 'Отчёт по оттоку: список клиентов (churn_clients)',
+    run: () => analyticsRepository.churnList(today, 'daysSinceVisit', 'desc'),
+  },
+  {
+    key: 'churn-month',
+    title: 'Отчёт по оттоку: динамика по 12 месяцам',
+    run: () => analyticsRepository.churnByMonth(today, 12),
+  },
+  {
+    key: 'sales',
+    title: 'Продажи за год по неделям',
+    run: () => analyticsRepository.salesSeries({ fromInstant: yearFrom, toInstant: to }, 'week'),
+  },
+  {
+    key: 'attendance',
+    title: 'Посещаемость за 30 дней по дням',
+    run: () => analyticsRepository.attendanceSeries({ fromInstant: from, toInstant: to }, 'day'),
+  },
 ];
 
 async function main(): Promise<void> {
@@ -101,7 +140,26 @@ async function main(): Promise<void> {
     const q = await capture(item.run);
     const plain = await explain(q, false);
     const forced = await explain(q, true);
-    parts.push(`## ${item.title}`, '', '```sql', q.text.replace(/\n\s+/g, '\n').trim(), '```', '', 'План по умолчанию:', '', '```', plain, '```', '', 'План при enable_seqscan = off:', '', '```', forced, '```', '');
+    parts.push(
+      `## ${item.title}`,
+      '',
+      '```sql',
+      q.text.replace(/\n\s+/g, '\n').trim(),
+      '```',
+      '',
+      'План по умолчанию:',
+      '',
+      '```',
+      plain,
+      '```',
+      '',
+      'План при enable_seqscan = off:',
+      '',
+      '```',
+      forced,
+      '```',
+      '',
+    );
     if (NOTES[item.key]) parts.push(NOTES[item.key], '');
   }
 
