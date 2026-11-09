@@ -1,8 +1,7 @@
-import bcrypt from 'bcryptjs';
-import { env } from '../config/env.js';
 import { notFound } from '../errors.js';
 import { catalogRepository as repo, type MembershipRow, type TrainerRow } from '../repositories/catalogRepository.js';
 import { money } from '../utils/dates.js';
+import { newUserCredentials } from './newUserCredentials.js';
 
 const need = <T>(row: T | null, what: string): T => {
   if (!row) throw notFound(`${what} не найден(а)`);
@@ -67,7 +66,7 @@ export const catalogService = {
     get: async (id: number, isAdmin: boolean) => toTrainerDto(need(await repo.trainers.get(id), 'Тренер'), isAdmin),
     create: async (d: { email: string; password: string; fullName: string; phone?: string | null; specialization: string; bio?: string | null }) =>
       toTrainerDto(
-        await repo.trainers.create({ ...d, email: d.email.toLowerCase(), passwordHash: await bcrypt.hash(d.password, env.BCRYPT_ROUNDS) }),
+        await repo.trainers.create({ ...d, ...(await newUserCredentials(d.email, d.password)) }),
         true,
       ),
     update: async (id: number, d: { fullName?: string; phone?: string | null; specialization?: string; bio?: string | null; isActive?: boolean }) =>

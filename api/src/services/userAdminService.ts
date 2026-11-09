@@ -2,10 +2,11 @@ import bcrypt from 'bcryptjs';
 import { Prisma, type Role } from '@prisma/client';
 import { env } from '../config/env.js';
 import { prisma } from '../config/prisma.js';
-import { conflict, notFound, unprocessable } from '../errors.js';
+import { notFound, unprocessable } from '../errors.js';
 import { userRepository } from '../repositories/userRepository.js';
 import { membershipRepository } from '../repositories/membershipRepository.js';
 import { toUserDto } from './mappers.js';
+import { newUserCredentials } from './newUserCredentials.js';
 import { toClientMembershipDtos } from './membershipDto.js';
 import { parseDateOnly, toDateOnly, todayUtc } from '../utils/dates.js';
 import { pageResult } from '../utils/pagination.js';
@@ -58,10 +59,8 @@ export const userAdminService = {
   },
 
   async createUser(input: { email: string; password: string; fullName: string; phone?: string | null; role: 'CLIENT' | 'ADMIN' | 'MANAGER' }) {
-    const email = input.email.toLowerCase();
-    if (await userRepository.findByEmail(email)) throw conflict('EMAIL_TAKEN', 'Пользователь с таким e-mail уже зарегистрирован');
-    const passwordHash = await bcrypt.hash(input.password, env.BCRYPT_ROUNDS);
-    return toUserDto(await userRepository.createClientUser({ email, passwordHash, fullName: input.fullName, phone: input.phone, role: input.role }));
+    const credentials = await newUserCredentials(input.email, input.password);
+    return toUserDto(await userRepository.createClientUser({ ...credentials, fullName: input.fullName, phone: input.phone, role: input.role }));
   },
 
   async updateUser(
@@ -123,11 +122,8 @@ export const userAdminService = {
   },
 
   async createClient(input: { email: string; password: string; fullName: string; phone?: string | null; birthDate?: string | null; notes?: string | null }) {
-    const email = input.email.toLowerCase();
-    if (await userRepository.findByEmail(email)) throw conflict('EMAIL_TAKEN', 'Пользователь с таким e-mail уже зарегистрирован');
     const user = await userRepository.createClientUser({
-      email,
-      passwordHash: await bcrypt.hash(input.password, env.BCRYPT_ROUNDS),
+      ...(await newUserCredentials(input.email, input.password)),
       fullName: input.fullName,
       phone: input.phone,
       birthDate: input.birthDate ? parseDateOnly(input.birthDate) : null,

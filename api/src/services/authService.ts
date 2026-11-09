@@ -1,10 +1,11 @@
 import bcrypt from 'bcryptjs';
 import { env } from '../config/env.js';
 import { prisma } from '../config/prisma.js';
-import { AppError, conflict, unauthorized } from '../errors.js';
+import { AppError, unauthorized } from '../errors.js';
 import { userRepository, type UserWithProfiles } from '../repositories/userRepository.js';
 import { isRefreshRevoked, revokeRefresh, signTokens, verifyRefreshToken, type TokenPair } from './tokenService.js';
 import { toUserDto } from './mappers.js';
+import { newUserCredentials } from './newUserCredentials.js';
 import { parseDateOnly } from '../utils/dates.js';
 
 const DUMMY_HASH = bcrypt.hashSync('dummy-password-for-timing', 4);
@@ -15,12 +16,8 @@ function tokensFor(user: UserWithProfiles): TokenPair {
 
 export const authService = {
   async register(input: { email: string; password: string; fullName: string; phone?: string; birthDate?: string }) {
-    const email = input.email.toLowerCase();
-    if (await userRepository.findByEmail(email)) throw conflict('EMAIL_TAKEN', 'Пользователь с таким e-mail уже зарегистрирован');
-    const passwordHash = await bcrypt.hash(input.password, env.BCRYPT_ROUNDS);
     const user = await userRepository.createClientUser({
-      email,
-      passwordHash,
+      ...(await newUserCredentials(input.email, input.password)),
       fullName: input.fullName,
       phone: input.phone ?? null,
       birthDate: input.birthDate ? parseDateOnly(input.birthDate) : null,
