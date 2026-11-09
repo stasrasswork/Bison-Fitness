@@ -1,50 +1,50 @@
-// Seed Bison Fitness: demo data, all dates are calculated relative to the current day.
-// Run: npm run seed. Re-running without --reset (or SEED_RESET=1) changes nothing if data already exists.
-// Data is created via regular INSERT/UPDATE, so all DB triggers (seat limits, visit deduction,
-// extension on freeze) fire the same way as during normal app operation. Disabling triggers is not required:
-// classes are created as SCHEDULED, bookings and visits are added, then past classes are moved to COMPLETED.
+// Seed Bison Fitness: demo data. All dates are calculated relative to the current day.
+//
+// Run: npm run seed
+//   - on a non-empty DB the seed does nothing (safe to run repeatedly);
+//   - npm run seed -- --reset (or SEED_RESET=1) clears the tables first and refills them.
+//
+// Everything is created via regular INSERT/UPDATE, so the DB triggers (seat limits, visit
+// deduction, membership extension on freeze) work exactly as during normal app operation:
+// classes are created as SCHEDULED, bookings and visits are added, then past classes are
+// moved to COMPLETED.
+//
+// File layout: 1) settings, 2) data (plain lists), 3) helpers, 4) creation steps, 5) main().
+// Steps run top to bottom by dependency; the random generator is seeded, so data is repeatable.
 import { PrismaClient } from '@prisma/client';
 import bcrypt from 'bcryptjs';
 
 const prisma = new PrismaClient();
-const DAY = 86_400_000;
-const HOUR = 3_600_000;
-const TZ_SHIFT = 3 * HOUR; // Europe/Minsk = UTC+3
-const now = Date.now();
-const todayMs = Math.floor(now / DAY) * DAY; // 00:00 UTC of the current day (matches current_date in the DB with UTC timezone)
-const dayDate = (off: number) => new Date(todayMs + off * DAY);
 
-function mulberry32(seed: number) {
-  let a = seed;
-  return () => {
-    a |= 0;
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-const rnd = mulberry32(20261104);
-const pick = <T>(arr: T[]): T => arr[Math.floor(rnd() * arr.length)];
+// ---------------------------------------------------------------- settings
+const DEMO_PASSWORD = 'Demo123!';
+const CLIENTS_COUNT = 40;
+const TRAINER_PHONE_PREFIX = '+3752910001'; // + two-digit trainer number
+const SCHEDULE_FROM_DAY = -90;
+const SCHEDULE_TO_DAY = 21;
+const FULL_SCHEDULE_FROM_DAY = -21; // before this day only every second class is created
+const CANCELLED_CLASS_DAYS = [-10, -5, 4, 9]; // one cancelled class (no bookings) after each of these days
+const ATTENDANCE_BOOST = 2; // multiplier for the attendance probability (density of demo data)
+const DEMO_SEATS_CLASSES = 3; // upcoming classes with exactly one free seat
+const DEMO_SEATS_BOOKED = 5;
 
-const TABLES = [
-  'payments',
-  'freezes',
-  'visits',
-  'bookings',
-  'workouts',
-  'client_memberships',
-  'membership_services',
-  'memberships',
-  'workout_types',
-  'services',
-  'rooms',
-  'trainers',
-  'clients',
-  'users',
-];
+// ---------------------------------------------------------------- data
+// Staff accounts (trainers and clients are created from the lists below).
+const STAFF = [
+  {
+    email: 'admin@bison.fit',
+    role: 'ADMIN',
+    fullName: 'Администратор Bison Fitness',
+    phone: '+375291000001',
+  },
+  {
+    email: 'manager@bison.fit',
+    role: 'MANAGER',
+    fullName: 'Руководитель Bison Fitness',
+    phone: '+375291000002',
+  },
+] as const;
 
-// ---------------------------------------------------------------- reference data
 const ROOMS = [
   {
     name: 'Тренажёрный зал',
@@ -80,7 +80,7 @@ const SERVICES = [
   'Персональные тренировки',
   'Функциональный тренинг',
 ];
-const TYPES: {
+const WORKOUT_TYPES: {
   name: string;
   service: string;
   capacity: number;
@@ -321,280 +321,438 @@ const PATR_M = ['Александрович', 'Дмитриевич', 'Серг�
 const PATR_F = ['Александровна', 'Дмитриевна', 'Сергеевна', 'Андреевна', 'Михайловна'];
 
 // ---------------------------------------------------------------- client scenarios
-// p - probability of attending a suitable class; vUntil - last day of activity (offset from today).
-type MDef = {
-  m: string;
-  start: number;
-  vUntil?: number;
-  freezes?: { start: number; days: number; state: 'completed' | 'active' }[];
-  renewal?: boolean;
+// One entry per client, in order: the first entry is client01@bison.fit, the second is client02, etc.
+// attendance - probability to attend a suitable class; lastVisitDay - last day of activity (offset from today).
+// All days are offsets from today: -10 is ten days ago.
+interface MembershipPlan {
+  membership: string; // MEMBERSHIPS name
+  startDay: number;
+  lastVisitDay?: number; // no visits after this day (used for churn demo)
+  freezes?: { startDay: number; days: number; state: 'completed' | 'active' }[];
+  renewal?: boolean; // payment purpose RENEWAL instead of PURCHASE
   status?: 'CANCELLED';
-};
-type Scenario = {
-  memberships: MDef[];
-  p: number;
-  reg?: number;
+}
+interface ClientScenario {
+  attendance: number;
   note?: string;
+  registeredDay?: number; // only for clients without memberships
+  memberships: MembershipPlan[];
   extraPayments?: {
     amount: number;
     status: 'PENDING' | 'FAILED' | 'REFUNDED';
     method: 'CARD_DEMO' | 'CASH' | 'TRANSFER';
   }[];
-};
-const P = 0.04;
-const BOOST = 2; // overall attendance probability multiplier (density of demo data)
-const SCEN: Scenario[] = [];
-const put = (idx: number, s: Scenario) => {
-  SCEN[idx] = s;
-};
-for (let i = 1; i <= 4; i++)
-  put(i, {
-    p: 0.05,
+}
+const CLIENT_SCENARIOS: ClientScenario[] = [
+  // client01
+  {
+    attendance: 0.05,
     note: 'отток: нет посещений 30+ дней при действующем абонементе',
-    memberships: [{ m: 'Безлимит Год', start: -100, vUntil: -45 - i }],
-  });
-for (let i = 5; i <= 7; i++)
-  put(i, {
-    p: 0.05,
+    memberships: [{ membership: 'Безлимит Год', startDay: -100, lastVisitDay: -46 }],
+  },
+  // client02
+  {
+    attendance: 0.05,
+    note: 'отток: нет посещений 30+ дней при действующем абонементе',
+    memberships: [{ membership: 'Безлимит Год', startDay: -100, lastVisitDay: -47 }],
+  },
+  // client03
+  {
+    attendance: 0.05,
+    note: 'отток: нет посещений 30+ дней при действующем абонементе',
+    memberships: [{ membership: 'Безлимит Год', startDay: -100, lastVisitDay: -48 }],
+  },
+  // client04
+  {
+    attendance: 0.05,
+    note: 'отток: нет посещений 30+ дней при действующем абонементе',
+    memberships: [{ membership: 'Безлимит Год', startDay: -100, lastVisitDay: -49 }],
+  },
+  // client05
+  {
+    attendance: 0.05,
     note: 'отток: абонемент закончился 45 дней назад, нет посещений',
-    memberships: [{ m: 'Безлимит Месяц', start: -75, vUntil: -47 }],
-  });
-for (let i = 8; i <= 9; i++)
-  put(i, {
-    p: 0.05,
+    memberships: [{ membership: 'Безлимит Месяц', startDay: -75, lastVisitDay: -47 }],
+  },
+  // client06
+  {
+    attendance: 0.05,
+    note: 'отток: абонемент закончился 45 дней назад, нет посещений',
+    memberships: [{ membership: 'Безлимит Месяц', startDay: -75, lastVisitDay: -47 }],
+  },
+  // client07
+  {
+    attendance: 0.05,
+    note: 'отток: абонемент закончился 45 дней назад, нет посещений',
+    memberships: [{ membership: 'Безлимит Месяц', startDay: -75, lastVisitDay: -47 }],
+  },
+  // client08
+  {
+    attendance: 0.05,
     note: 'отток: абонемент закончился 20 дней назад без продления',
-    memberships: [{ m: 'Безлимит Месяц', start: -50, vUntil: -22 }],
-  });
-for (let i = 10; i <= 11; i++)
-  put(i, {
-    p: 0.05,
+    memberships: [{ membership: 'Безлимит Месяц', startDay: -50, lastVisitDay: -22 }],
+  },
+  // client09
+  {
+    attendance: 0.05,
+    note: 'отток: абонемент закончился 20 дней назад без продления',
+    memberships: [{ membership: 'Безлимит Месяц', startDay: -50, lastVisitDay: -22 }],
+  },
+  // client10
+  {
+    attendance: 0.05,
     note: 'граница: абонемент закончился 5 дней назад (ещё не отток)',
-    memberships: [{ m: 'Безлимит Месяц', start: -35, vUntil: -6 }],
-  });
-put(12, {
-  p: P,
-  note: 'активная заморозка 7 дней (+ завершённая ранее)',
-  memberships: [
-    {
-      m: 'Безлимит 3 месяца',
-      start: -45,
-      vUntil: -3,
-      freezes: [
-        { start: -30, days: 7, state: 'completed' },
-        { start: -2, days: 7, state: 'active' },
-      ],
-    },
-  ],
-});
-put(13, {
-  p: P,
-  note: 'активная заморозка 10 дней',
-  memberships: [
-    {
-      m: 'Безлимит 3 месяца',
-      start: -40,
-      vUntil: -3,
-      freezes: [{ start: -2, days: 10, state: 'active' }],
-    },
-  ],
-});
-put(14, {
-  p: P,
-  note: 'активная заморозка 14 дней',
-  memberships: [
-    {
-      m: 'Безлимит 3 месяца',
-      start: -35,
-      vUntil: -3,
-      freezes: [{ start: -2, days: 14, state: 'active' }],
-    },
-  ],
-});
-put(15, {
-  p: P,
-  note: 'завершённая заморозка 7 дней',
-  memberships: [
-    { m: 'Безлимит 3 месяца', start: -60, freezes: [{ start: -35, days: 7, state: 'completed' }] },
-  ],
-});
-put(16, {
-  p: P,
-  note: 'завершённая заморозка 10 дней',
-  memberships: [
-    { m: 'Безлимит 3 месяца', start: -60, freezes: [{ start: -40, days: 10, state: 'completed' }] },
-  ],
-});
-put(17, {
-  p: P,
-  note: 'завершённая заморозка 14 дней',
-  memberships: [
-    { m: 'Безлимит 3 месяца', start: -55, freezes: [{ start: -30, days: 14, state: 'completed' }] },
-  ],
-});
-put(18, {
-  p: P,
-  note: 'две завершённые заморозки (лимит 2 в год исчерпан)',
-  memberships: [
-    {
-      m: 'Безлимит 3 месяца',
-      start: -70,
-      freezes: [
-        { start: -50, days: 5, state: 'completed' },
-        { start: -30, days: 7, state: 'completed' },
-      ],
-    },
-  ],
-});
-put(19, {
-  p: 0,
-  reg: -3,
-  note: 'новый клиент без абонемента; ожидает онлайн-оплату',
-  memberships: [],
-  extraPayments: [{ amount: 180, status: 'PENDING', method: 'CARD_DEMO' }],
-});
-put(20, {
-  p: 0,
-  reg: -1,
-  note: 'новый клиент; отменённый абонемент и неуспешная/возвращённая оплата',
-  memberships: [{ m: 'Пакет 8 посещений', start: -10, status: 'CANCELLED' }],
-  extraPayments: [
-    { amount: 120, status: 'REFUNDED', method: 'CARD_DEMO' },
-    { amount: 120, status: 'FAILED', method: 'CARD_DEMO' },
-  ],
-});
-put(21, {
-  p: 0.08,
-  note: 'разовое посещение использовано (абонемент исчерпан)',
-  memberships: [{ m: 'Разовое посещение', start: -20 }],
-});
-put(22, {
-  p: 0,
-  note: 'разовое посещение, не использовано',
-  memberships: [{ m: 'Разовое посещение', start: -3 }],
-});
-put(23, {
-  p: 0.09,
-  note: 'пакет 8, почти исчерпан',
-  memberships: [{ m: 'Пакет 8 посещений', start: -25 }],
-});
-put(24, {
-  p: 0.09,
-  note: 'пакет 8, почти исчерпан',
-  memberships: [{ m: 'Пакет 8 посещений', start: -22 }],
-});
-put(25, { p: 0.05, memberships: [{ m: 'Пакет 8 посещений', start: -12 }] });
-put(26, { p: 0.05, memberships: [{ m: 'Пакет 8 посещений', start: -5 }] });
-[-30, -20, -10, -4].forEach((s, i) =>
-  put(27 + i, { p: 0.1, note: 'пакет йоги', memberships: [{ m: 'Йога 10 занятий', start: s }] }),
-);
-[-30, -15, -3].forEach((s, i) =>
-  put(31 + i, {
-    p: 0.07,
+    memberships: [{ membership: 'Безлимит Месяц', startDay: -35, lastVisitDay: -6 }],
+  },
+  // client11
+  {
+    attendance: 0.05,
+    note: 'граница: абонемент закончился 5 дней назад (ещё не отток)',
+    memberships: [{ membership: 'Безлимит Месяц', startDay: -35, lastVisitDay: -6 }],
+  },
+  // client12
+  {
+    attendance: 0.04,
+    note: 'активная заморозка 7 дней (+ завершённая ранее)',
+    memberships: [
+      {
+        membership: 'Безлимит 3 месяца',
+        startDay: -45,
+        lastVisitDay: -3,
+        freezes: [
+          { startDay: -30, days: 7, state: 'completed' },
+          { startDay: -2, days: 7, state: 'active' },
+        ],
+      },
+    ],
+  },
+  // client13
+  {
+    attendance: 0.04,
+    note: 'активная заморозка 10 дней',
+    memberships: [
+      {
+        membership: 'Безлимит 3 месяца',
+        startDay: -40,
+        lastVisitDay: -3,
+        freezes: [{ startDay: -2, days: 10, state: 'active' }],
+      },
+    ],
+  },
+  // client14
+  {
+    attendance: 0.04,
+    note: 'активная заморозка 14 дней',
+    memberships: [
+      {
+        membership: 'Безлимит 3 месяца',
+        startDay: -35,
+        lastVisitDay: -3,
+        freezes: [{ startDay: -2, days: 14, state: 'active' }],
+      },
+    ],
+  },
+  // client15
+  {
+    attendance: 0.04,
+    note: 'завершённая заморозка 7 дней',
+    memberships: [
+      {
+        membership: 'Безлимит 3 месяца',
+        startDay: -60,
+        freezes: [{ startDay: -35, days: 7, state: 'completed' }],
+      },
+    ],
+  },
+  // client16
+  {
+    attendance: 0.04,
+    note: 'завершённая заморозка 10 дней',
+    memberships: [
+      {
+        membership: 'Безлимит 3 месяца',
+        startDay: -60,
+        freezes: [{ startDay: -40, days: 10, state: 'completed' }],
+      },
+    ],
+  },
+  // client17
+  {
+    attendance: 0.04,
+    note: 'завершённая заморозка 14 дней',
+    memberships: [
+      {
+        membership: 'Безлимит 3 месяца',
+        startDay: -55,
+        freezes: [{ startDay: -30, days: 14, state: 'completed' }],
+      },
+    ],
+  },
+  // client18
+  {
+    attendance: 0.04,
+    note: 'две завершённые заморозки (лимит 2 в год исчерпан)',
+    memberships: [
+      {
+        membership: 'Безлимит 3 месяца',
+        startDay: -70,
+        freezes: [
+          { startDay: -50, days: 5, state: 'completed' },
+          { startDay: -30, days: 7, state: 'completed' },
+        ],
+      },
+    ],
+  },
+  // client19
+  {
+    attendance: 0,
+    registeredDay: -3,
+    note: 'новый клиент без абонемента; ожидает онлайн-оплату',
+    memberships: [],
+    extraPayments: [{ amount: 180, status: 'PENDING', method: 'CARD_DEMO' }],
+  },
+  // client20
+  {
+    attendance: 0,
+    registeredDay: -1,
+    note: 'новый клиент; отменённый абонемент и неуспешная/возвращённая оплата',
+    memberships: [{ membership: 'Пакет 8 посещений', startDay: -10, status: 'CANCELLED' }],
+    extraPayments: [
+      { amount: 120, status: 'REFUNDED', method: 'CARD_DEMO' },
+      { amount: 120, status: 'FAILED', method: 'CARD_DEMO' },
+    ],
+  },
+  // client21
+  {
+    attendance: 0.08,
+    note: 'разовое посещение использовано (абонемент исчерпан)',
+    memberships: [{ membership: 'Разовое посещение', startDay: -20 }],
+  },
+  // client22
+  {
+    attendance: 0,
+    note: 'разовое посещение, не использовано',
+    memberships: [{ membership: 'Разовое посещение', startDay: -3 }],
+  },
+  // client23
+  {
+    attendance: 0.09,
+    note: 'пакет 8, почти исчерпан',
+    memberships: [{ membership: 'Пакет 8 посещений', startDay: -25 }],
+  },
+  // client24
+  {
+    attendance: 0.09,
+    note: 'пакет 8, почти исчерпан',
+    memberships: [{ membership: 'Пакет 8 посещений', startDay: -22 }],
+  },
+  // client25
+  { attendance: 0.05, memberships: [{ membership: 'Пакет 8 посещений', startDay: -12 }] },
+  // client26
+  { attendance: 0.05, memberships: [{ membership: 'Пакет 8 посещений', startDay: -5 }] },
+  // client27
+  {
+    attendance: 0.1,
+    note: 'пакет йоги',
+    memberships: [{ membership: 'Йога 10 занятий', startDay: -30 }],
+  },
+  // client28
+  {
+    attendance: 0.1,
+    note: 'пакет йоги',
+    memberships: [{ membership: 'Йога 10 занятий', startDay: -20 }],
+  },
+  // client29
+  {
+    attendance: 0.1,
+    note: 'пакет йоги',
+    memberships: [{ membership: 'Йога 10 занятий', startDay: -10 }],
+  },
+  // client30
+  {
+    attendance: 0.1,
+    note: 'пакет йоги',
+    memberships: [{ membership: 'Йога 10 занятий', startDay: -4 }],
+  },
+  // client31
+  {
+    attendance: 0.07,
     note: 'персональные тренировки',
-    memberships: [{ m: 'Персональный пакет 5', start: s }],
-  }),
-);
-[-30, -45, -20, -10, -8].forEach((s, i) =>
-  put(34 + i, { p: P, memberships: [{ m: 'Безлимит 3 месяца', start: s }] }),
-);
-put(39, {
-  p: P,
-  note: 'продление: месяц, затем год',
-  memberships: [
-    { m: 'Безлимит Месяц', start: -62, vUntil: -33 },
-    { m: 'Безлимит Год', start: -30, renewal: true },
-  ],
-});
-put(40, {
-  p: P,
-  note: 'продление: пакет, затем 3 месяца',
-  memberships: [
-    { m: 'Пакет 8 посещений', start: -50, vUntil: -21 },
-    { m: 'Безлимит 3 месяца', start: -20, renewal: true },
-  ],
-});
+    memberships: [{ membership: 'Персональный пакет 5', startDay: -30 }],
+  },
+  // client32
+  {
+    attendance: 0.07,
+    note: 'персональные тренировки',
+    memberships: [{ membership: 'Персональный пакет 5', startDay: -15 }],
+  },
+  // client33
+  {
+    attendance: 0.07,
+    note: 'персональные тренировки',
+    memberships: [{ membership: 'Персональный пакет 5', startDay: -3 }],
+  },
+  // client34
+  { attendance: 0.04, memberships: [{ membership: 'Безлимит 3 месяца', startDay: -30 }] },
+  // client35
+  { attendance: 0.04, memberships: [{ membership: 'Безлимит 3 месяца', startDay: -45 }] },
+  // client36
+  { attendance: 0.04, memberships: [{ membership: 'Безлимит 3 месяца', startDay: -20 }] },
+  // client37
+  { attendance: 0.04, memberships: [{ membership: 'Безлимит 3 месяца', startDay: -10 }] },
+  // client38
+  { attendance: 0.04, memberships: [{ membership: 'Безлимит 3 месяца', startDay: -8 }] },
+  // client39
+  {
+    attendance: 0.04,
+    note: 'продление: месяц, затем год',
+    memberships: [
+      { membership: 'Безлимит Месяц', startDay: -62, lastVisitDay: -33 },
+      { membership: 'Безлимит Год', startDay: -30, renewal: true },
+    ],
+  },
+  // client40
+  {
+    attendance: 0.04,
+    note: 'продление: пакет, затем 3 месяца',
+    memberships: [
+      { membership: 'Пакет 8 посещений', startDay: -50, lastVisitDay: -21 },
+      { membership: 'Безлимит 3 месяца', startDay: -20, renewal: true },
+    ],
+  },
+];
 
-interface MS {
+const TABLES = [
+  'payments',
+  'freezes',
+  'visits',
+  'bookings',
+  'workouts',
+  'client_memberships',
+  'membership_services',
+  'memberships',
+  'workout_types',
+  'services',
+  'rooms',
+  'trainers',
+  'clients',
+  'users',
+];
+
+// ---------------------------------------------------------------- helpers
+const DAY = 86_400_000;
+const HOUR = 3_600_000;
+const MINUTE = 60_000;
+const TZ_SHIFT = 3 * HOUR; // club time zone Europe/Minsk = UTC+3
+
+const now = Date.now();
+// 00:00 UTC of the current day (matches current_date in a DB with UTC timezone)
+const todayMs = Math.floor(now / DAY) * DAY;
+
+// Date at 00:00 UTC, N days from today (negative - in the past).
+const daysFromToday = (offset: number) => new Date(todayMs + offset * DAY);
+
+// Seeded pseudo-random generator (mulberry32): the same data on every run.
+function createRandom(seed: number) {
+  let a = seed;
+  return () => {
+    a |= 0;
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+const random = createRandom(20261104);
+const pick = <T>(items: T[]): T => items[Math.floor(random() * items.length)];
+
+type Role = 'ADMIN' | 'MANAGER' | 'TRAINER' | 'CLIENT';
+
+// In-memory state used to generate bookings consistently with memberships.
+interface Catalog {
+  rooms: Record<string, number>;
+  types: Record<string, number>;
+  typeNames: Record<number, string>;
+  typeService: Record<number, number>; // workout type id -> service id
+  memberships: Record<string, MembershipDef>;
+  trainerIds: number[];
+}
+interface MembershipDef {
   id: number;
   total: number | null;
   services: Set<number>;
+  days: number;
+  price: number;
+}
+interface MembershipState {
+  id: number;
+  total: number | null; // visits in the plan, null - unlimited
+  services: Set<number>;
   startMs: number;
   endMs: number;
-  used: number;
-  future: number;
-  freezes: [number, number][];
+  used: number; // attended visits
+  future: number; // upcoming bookings
+  freezes: [number, number][]; // [from, to] in ms
   status: string;
-  vUntilMs: number;
+  lastVisitMs: number; // Infinity - no limit
 }
-interface CS {
+interface ClientState {
   clientId: number;
-  idx: number;
-  p: number;
-  ms: MS[];
-  busy: [number, number][];
+  scenario: ClientScenario;
+  memberships: MembershipState[];
+  busy: [number, number][]; // time ranges of booked classes
 }
-interface WK {
+interface WorkoutState {
   id: number;
   typeId: number;
-  roomId: number;
-  trainerId: number;
   start: number;
   end: number;
   capacity: number;
   status: string;
   booked: number;
 }
+interface Counters {
+  bookings: number;
+  visits: number;
+}
 
-async function main() {
-  const reset =
-    process.argv.includes('--reset') ||
-    process.env.SEED_RESET === '1' ||
-    process.env.SEED_RESET === 'true';
-  if (reset) {
-    await prisma.$executeRawUnsafe(
-      `TRUNCATE TABLE ${TABLES.map((t) => `"${t}"`).join(', ')} RESTART IDENTITY CASCADE`,
-    );
-    console.log('Таблицы очищены (TRUNCATE ... RESTART IDENTITY CASCADE), settings сохранены.');
-  } else if ((await prisma.user.count()) > 0) {
-    console.log(
-      'БД уже заполнена: seed пропущен (для перезаполнения: npm run seed -- --reset или SEED_RESET=1).',
-    );
-    return;
+const createUser = (
+  passwordHash: string,
+  email: string,
+  role: Role,
+  fullName: string,
+  phone: string,
+  createdAt: Date,
+) => prisma.user.create({ data: { email, passwordHash, role, fullName, phone, createdAt } });
+
+const pad2 = (n: number) => String(n).padStart(2, '0');
+
+// ---------------------------------------------------------------- steps: staff and catalog
+async function createStaff(passwordHash: string) {
+  const createdAt = daysFromToday(-120);
+  for (const s of STAFF) {
+    await createUser(passwordHash, s.email, s.role, s.fullName, s.phone, createdAt);
+  }
+}
+
+async function createCatalog(): Promise<Omit<Catalog, 'trainerIds'>> {
+  const rooms: Catalog['rooms'] = {};
+  for (const r of ROOMS) {
+    rooms[r.name] = (await prisma.room.create({ data: { name: r.name, capacity: r.capacity } })).id;
   }
 
-  const hash = await bcrypt.hash('Demo123!', 10);
-  const mkUser = (
-    email: string,
-    role: 'ADMIN' | 'MANAGER' | 'TRAINER' | 'CLIENT',
-    fullName: string,
-    phone: string,
-    createdAt: Date,
-  ) =>
-    prisma.user.create({ data: { email, passwordHash: hash, role, fullName, phone, createdAt } });
-  const regBase = dayDate(-120);
-
-  // --- staff
-  await mkUser('admin@bison.fit', 'ADMIN', 'Администратор Bison Fitness', '+375291000001', regBase);
-  await mkUser(
-    'manager@bison.fit',
-    'MANAGER',
-    'Руководитель Bison Fitness',
-    '+375291000002',
-    regBase,
-  );
-
-  // --- reference data
-  const rooms: Record<string, number> = {};
-  for (const r of ROOMS)
-    rooms[r.name] = (await prisma.room.create({ data: { name: r.name, capacity: r.capacity } })).id;
   const services: Record<string, number> = {};
-  for (const s of SERVICES)
-    services[s] = (
-      await prisma.service.create({ data: { name: s, description: `Услуга клуба: ${s}` } })
-    ).id;
-  const types: Record<string, number> = {};
-  const typeService: Record<number, number> = {};
-  for (const t of TYPES) {
+  for (const name of SERVICES) {
+    const row = await prisma.service.create({
+      data: { name, description: `Услуга клуба: ${name}` },
+    });
+    services[name] = row.id;
+  }
+
+  const types: Catalog['types'] = {};
+  const typeNames: Catalog['typeNames'] = {};
+  const typeService: Catalog['typeService'] = {};
+  for (const t of WORKOUT_TYPES) {
     const row = await prisma.workoutType.create({
       data: {
         name: t.name,
@@ -604,12 +762,11 @@ async function main() {
       },
     });
     types[t.name] = row.id;
+    typeNames[row.id] = t.name;
     typeService[row.id] = services[t.service];
   }
-  const memberships: Record<
-    string,
-    { id: number; total: number | null; services: Set<number>; days: number; price: number }
-  > = {};
+
+  const memberships: Catalog['memberships'] = {};
   for (const m of MEMBERSHIPS) {
     const row = await prisma.membership.create({
       data: {
@@ -632,58 +789,89 @@ async function main() {
     };
   }
 
-  // --- trainers
+  return { rooms, types, typeNames, typeService, memberships };
+}
+
+async function createTrainers(passwordHash: string): Promise<number[]> {
+  const createdAt = daysFromToday(-120);
   const trainerIds: number[] = [];
-  for (let i = 0; i < TRAINERS.length; i++) {
-    const t = TRAINERS[i];
-    const u = await mkUser(
-      `trainer${i + 1}@bison.fit`,
+  for (const [index, t] of TRAINERS.entries()) {
+    const number = index + 1;
+    const user = await createUser(
+      passwordHash,
+      `trainer${number}@bison.fit`,
       'TRAINER',
       t.name,
-      `+3752910001${String(i + 1).padStart(2, '0')}`,
-      regBase,
+      `${TRAINER_PHONE_PREFIX}${pad2(number)}`,
+      createdAt,
     );
-    trainerIds.push(
-      (
-        await prisma.trainer.create({
-          data: {
-            userId: u.id,
-            specialization: t.spec,
-            bio: `Тренер Bison Fitness: ${t.spec.toLowerCase()}.`,
-          },
-        })
-      ).id,
-    );
+    const trainer = await prisma.trainer.create({
+      data: {
+        userId: user.id,
+        specialization: t.spec,
+        bio: `Тренер Bison Fitness: ${t.spec.toLowerCase()}.`,
+      },
+    });
+    trainerIds.push(trainer.id);
   }
+  return trainerIds;
+}
 
-  // --- schedule: 6 weeks (-21..+21 days) full + archive (-90..-22 days) at half the density
-  const busyTrainer = new Set<string>();
-  const workoutRows: any[] = [];
-  for (let off = -90; off <= 21; off++) {
-    const dow = new Date(todayMs + off * DAY).getUTCDay(); // 0 - Sunday
+// ---------------------------------------------------------------- step: schedule
+// Full schedule for the last/next 3 weeks and at half the density for the archive.
+// For each slot the trainer is picked in rotation among those who teach the class type
+// and are free at that time.
+async function createSchedule(catalog: Catalog): Promise<WorkoutState[]> {
+  const rows = buildScheduleRows(catalog);
+  cancelSomeClasses(rows, catalog);
+  await prisma.workout.createMany({ data: rows });
+
+  const created = await prisma.workout.findMany({ orderBy: { startTime: 'asc' } });
+  return created.map((w) => ({
+    id: w.id,
+    typeId: w.typeId,
+    start: w.startTime.getTime(),
+    end: w.endTime.getTime(),
+    capacity: w.capacity,
+    status: w.status,
+    booked: 0,
+  }));
+}
+
+function buildScheduleRows(catalog: Catalog) {
+  const busyTrainers = new Set<string>(); // "trainerIndex:startMs"
+  const rows: any[] = [];
+
+  for (let day = SCHEDULE_FROM_DAY; day <= SCHEDULE_TO_DAY; day++) {
+    const weekday = daysFromToday(day).getUTCDay(); // 0 - Sunday
+    const isWeekend = weekday === 0 || weekday === 6;
+
     for (const room of ROOMS) {
-      room.slots.forEach((hour, si) => {
-        if ((dow === 0 || dow === 6) && si % 2 === 1) return; // half as many classes on weekends
-        if (dow === 0 && room.types[0] === 'Персональная тренировка') return;
-        if (off < -21 && (((si + off) % 2) + 2) % 2 !== 0) return;
-        const typeName = room.types[(off + 100 + si) % room.types.length];
-        const trainerCands = TRAINERS.map((t, i) => ({ t, i })).filter((x) =>
-          x.t.types.includes(typeName),
+      room.slots.forEach((hour, slotIndex) => {
+        if (isWeekend && slotIndex % 2 === 1) return; // half as many classes on weekends
+        if (weekday === 0 && room.types[0] === 'Персональная тренировка') return;
+        if (day < FULL_SCHEDULE_FROM_DAY && (slotIndex + day) % 2 !== 0) return; // archive: half
+
+        const rotation = day + 100 + slotIndex; // always positive
+        const typeName = room.types[rotation % room.types.length];
+        const startMs = todayMs + day * DAY + hour * HOUR - TZ_SHIFT;
+
+        const candidates = TRAINERS.map((trainer, index) => ({ trainer, index })).filter((c) =>
+          c.trainer.types.includes(typeName),
         );
-        const startMs = todayMs + off * DAY + hour * HOUR - TZ_SHIFT;
-        for (let k = 0; k < trainerCands.length; k++) {
-          const c = trainerCands[(off + 100 + si + k) % trainerCands.length];
-          const key = `${c.i}:${startMs}`;
-          if (busyTrainer.has(key)) continue;
-          busyTrainer.add(key);
-          const tcap = TYPES.find((t) => t.name === typeName)!.capacity;
-          workoutRows.push({
-            typeId: types[typeName],
-            roomId: rooms[room.name],
-            trainerId: trainerIds[c.i],
+        for (let k = 0; k < candidates.length; k++) {
+          const { index } = candidates[(rotation + k) % candidates.length];
+          const busyKey = `${index}:${startMs}`;
+          if (busyTrainers.has(busyKey)) continue;
+          busyTrainers.add(busyKey);
+
+          rows.push({
+            typeId: catalog.types[typeName],
+            roomId: catalog.rooms[room.name],
+            trainerId: catalog.trainerIds[index],
             startTime: new Date(startMs),
             endTime: new Date(startMs + HOUR),
-            capacity: tcap,
+            capacity: WORKOUT_TYPES.find((t) => t.name === typeName)!.capacity,
             status: 'SCHEDULED',
           });
           break;
@@ -691,332 +879,466 @@ async function main() {
       });
     }
   }
-  // cancelled classes (no bookings): two in the past and two in the future
-  for (const off of [-10, -5, 4, 9]) {
-    const cand = workoutRows.find(
-      (w, i) =>
-        w.startTime.getTime() > todayMs + off * DAY + 12 * HOUR - TZ_SHIFT &&
-        w.typeId !== types['Персональная тренировка'],
-    );
-    if (cand) cand.status = 'CANCELLED';
-  }
-  await prisma.workout.createMany({ data: workoutRows });
-  const workouts: WK[] = (await prisma.workout.findMany({ orderBy: { startTime: 'asc' } })).map(
-    (w) => ({
-      id: w.id,
-      typeId: w.typeId,
-      roomId: w.roomId,
-      trainerId: w.trainerId,
-      start: w.startTime.getTime(),
-      end: w.endTime.getTime(),
-      capacity: w.capacity,
-      status: w.status,
-      booked: 0,
-    }),
-  );
-  const wById = new Map(workouts.map((w) => [w.id, w]));
+  return rows;
+}
 
-  // --- clients, memberships, payments, historical freezes
-  const clients: CS[] = [];
-  for (let i = 1; i <= 40; i++) {
-    const sc = SCEN[i] ?? { p: P, memberships: [] };
-    const female = i % 2 === 0;
-    const sn = SURNAMES[(i * 7) % SURNAMES.length];
-    const fullName = `${female ? sn[1] : sn[0]} ${pick(female ? FEMALE : MALE)} ${pick(female ? PATR_F : PATR_M)}`;
-    const firstStart = sc.memberships.length
-      ? Math.min(...sc.memberships.map((m) => m.start))
-      : (sc.reg ?? -5);
-    const registered = dayDate(firstStart - 2);
-    const u = await mkUser(
-      `client${String(i).padStart(2, '0')}@bison.fit`,
-      'CLIENT',
-      fullName,
-      `+37529${String(5000000 + i * 12345).slice(0, 7)}`,
-      registered,
-    );
-    const c = await prisma.client.create({
+// Cancelled classes (no bookings): two in the past and two in the future.
+function cancelSomeClasses(rows: any[], catalog: Catalog) {
+  const personalTypeId = catalog.types['Персональная тренировка'];
+  for (const day of CANCELLED_CLASS_DAYS) {
+    const after = todayMs + day * DAY + 12 * HOUR - TZ_SHIFT;
+    const row = rows.find((w) => w.startTime.getTime() > after && w.typeId !== personalTypeId);
+    if (row) row.status = 'CANCELLED';
+  }
+}
+
+// ---------------------------------------------------------------- step: clients
+async function createClients(passwordHash: string, catalog: Catalog): Promise<ClientState[]> {
+  const clients: ClientState[] = [];
+  for (let number = 1; number <= CLIENTS_COUNT; number++) {
+    const scenario = CLIENT_SCENARIOS[number - 1];
+    const clientId = await createClientAccount(passwordHash, number, scenario);
+    const memberships: MembershipState[] = [];
+
+    for (const plan of scenario.memberships) {
+      memberships.push(await createMembership(clientId, number, plan, catalog));
+    }
+    await createExtraPayments(clientId, scenario);
+
+    clients.push({ clientId, scenario, memberships, busy: [] });
+  }
+  return clients;
+}
+
+async function createClientAccount(passwordHash: string, number: number, scenario: ClientScenario) {
+  const isFemale = number % 2 === 0;
+  const surnames = SURNAMES[(number * 7) % SURNAMES.length];
+  const fullName = [
+    isFemale ? surnames[1] : surnames[0],
+    pick(isFemale ? FEMALE : MALE),
+    pick(isFemale ? PATR_F : PATR_M),
+  ].join(' ');
+
+  // registered 2 days before the first membership
+  const firstDay = scenario.memberships.length
+    ? Math.min(...scenario.memberships.map((m) => m.startDay))
+    : (scenario.registeredDay ?? -5);
+  const registered = daysFromToday(firstDay - 2);
+
+  const user = await createUser(
+    passwordHash,
+    `client${pad2(number)}@bison.fit`,
+    'CLIENT',
+    fullName,
+    `+37529${String(5000000 + number * 12345).slice(0, 7)}`,
+    registered,
+  );
+  const birthYear = 1975 + Math.floor(random() * 30);
+  const birthMonth = Math.floor(random() * 12);
+  const birthDay = 1 + Math.floor(random() * 27);
+  const client = await prisma.client.create({
+    data: {
+      userId: user.id,
+      registeredAt: registered,
+      birthDate: new Date(Date.UTC(birthYear, birthMonth, birthDay)),
+      notes: scenario.note ?? null,
+    },
+  });
+  return client.id;
+}
+
+const PAYMENT_METHODS = ['CARD_DEMO', 'CASH', 'TRANSFER'] as const;
+
+// Membership + its payment + completed freezes. Active freezes are added later (see createActiveFreezes).
+async function createMembership(
+  clientId: number,
+  clientNumber: number,
+  plan: MembershipPlan,
+  catalog: Catalog,
+): Promise<MembershipState> {
+  const def = catalog.memberships[plan.membership];
+  const start = daysFromToday(plan.startDay);
+  const paymentTime = new Date(start.getTime() + 10 * HOUR);
+
+  const created = await prisma.clientMembership.create({
+    data: {
+      clientId,
+      membershipId: def.id,
+      startDate: start,
+      endDate: daysFromToday(plan.startDay + def.days),
+      status: plan.status ?? 'ACTIVE',
+      createdAt: start,
+    },
+  });
+
+  const isCancelled = plan.status === 'CANCELLED';
+  await prisma.payment.create({
+    data: {
+      clientId,
+      clientMembershipId: created.id,
+      amount: def.price,
+      status: isCancelled ? 'REFUNDED' : 'PAID',
+      purpose: plan.renewal && !isCancelled ? 'RENEWAL' : 'PURCHASE',
+      method: isCancelled
+        ? 'CARD_DEMO'
+        : PAYMENT_METHODS[(clientNumber + plan.startDay + 100) % PAYMENT_METHODS.length],
+      createdAt: paymentTime,
+      paidAt: paymentTime,
+    },
+  });
+
+  const freezes: [number, number][] = [];
+  for (const f of (plan.freezes ?? []).filter((x) => x.state === 'completed')) {
+    const from = daysFromToday(f.startDay);
+    const to = daysFromToday(f.startDay + f.days - 1);
+    // created as ACTIVE (the trigger extends the membership), then closed
+    const freeze = await prisma.freeze.create({
       data: {
-        userId: u.id,
-        registeredAt: registered,
-        birthDate: new Date(
-          Date.UTC(
-            1975 + Math.floor(rnd() * 30),
-            Math.floor(rnd() * 12),
-            1 + Math.floor(rnd() * 27),
-          ),
-        ),
-        notes: sc.note ?? null,
+        clientMembershipId: created.id,
+        startDate: from,
+        endDate: to,
+        days: f.days,
+        status: 'ACTIVE',
+        createdAt: from,
       },
     });
-    const cs: CS = { clientId: c.id, idx: i, p: sc.p, ms: [], busy: [] };
-    for (const md of sc.memberships) {
-      const def = memberships[md.m];
-      const start = dayDate(md.start);
-      const cm = await prisma.clientMembership.create({
-        data: {
-          clientId: c.id,
-          membershipId: def.id,
-          startDate: start,
-          endDate: dayDate(md.start + def.days),
-          status: md.status ?? 'ACTIVE',
-          createdAt: start,
-        },
-      });
-      const ms: MS = {
-        id: cm.id,
-        total: def.total,
-        services: def.services,
-        startMs: start.getTime(),
-        endMs: cm.endDate.getTime(),
-        used: 0,
-        future: 0,
-        freezes: [],
-        status: cm.status,
-        vUntilMs: md.vUntil === undefined ? Infinity : todayMs + md.vUntil * DAY,
-      };
-      if (md.status !== 'CANCELLED') {
-        await prisma.payment.create({
-          data: {
-            clientId: c.id,
-            clientMembershipId: cm.id,
-            amount: def.price,
-            status: 'PAID',
-            purpose: md.renewal ? 'RENEWAL' : 'PURCHASE',
-            method: (['CARD_DEMO', 'CASH', 'TRANSFER'] as const)[(i + md.start + 100) % 3],
-            createdAt: new Date(start.getTime() + 10 * HOUR),
-            paidAt: new Date(start.getTime() + 10 * HOUR),
-          },
-        });
-      } else {
-        await prisma.payment.create({
-          data: {
-            clientId: c.id,
-            clientMembershipId: cm.id,
-            amount: def.price,
-            status: 'REFUNDED',
-            purpose: 'PURCHASE',
-            method: 'CARD_DEMO',
-            createdAt: new Date(start.getTime() + 10 * HOUR),
-            paidAt: new Date(start.getTime() + 10 * HOUR),
-          },
-        });
-      }
-      for (const f of (md.freezes ?? []).filter((x) => x.state === 'completed')) {
-        const sd = dayDate(f.start);
-        const fr = await prisma.freeze.create({
-          data: {
-            clientMembershipId: cm.id,
-            startDate: sd,
-            endDate: dayDate(f.start + f.days - 1),
-            days: f.days,
-            status: 'ACTIVE',
-            createdAt: sd,
-          },
-        });
-        await prisma.freeze.update({ where: { id: fr.id }, data: { status: 'COMPLETED' } });
-        ms.freezes.push([sd.getTime(), dayDate(f.start + f.days - 1).getTime()]);
-      }
-      const fresh = await prisma.clientMembership.findUniqueOrThrow({ where: { id: cm.id } });
-      ms.endMs = fresh.endDate.getTime();
-      ms.status = fresh.status;
-      cs.ms.push(ms);
-    }
-    for (const ep of sc.extraPayments ?? []) {
-      await prisma.payment.create({
-        data: {
-          clientId: c.id,
-          amount: ep.amount,
-          method: ep.method,
-          status: ep.status,
-          purpose: 'PURCHASE',
-          createdAt: dayDate(sc.reg ?? -2),
-          paidAt: ep.status === 'REFUNDED' ? dayDate(sc.reg ?? -2) : null,
-        },
-      });
-    }
-    clients.push(cs);
+    await prisma.freeze.update({ where: { id: freeze.id }, data: { status: 'COMPLETED' } });
+    freezes.push([from.getTime(), to.getTime()]);
   }
 
-  const localDay = (ms: number) => Math.floor((ms + TZ_SHIFT) / DAY) * DAY;
-  const eligible = (cs: CS, w: WK, past: boolean): MS | undefined => {
-    if (w.status === 'CANCELLED' || w.booked >= w.capacity) return undefined;
-    if (cs.busy.some(([a, b]) => w.start < b && a < w.end)) return undefined;
-    const d = localDay(w.start);
-    return cs.ms.find(
-      (m) =>
-        m.status !== 'CANCELLED' &&
-        m.services.has(typeService[w.typeId]) &&
-        d >= m.startMs &&
-        d <= m.endMs &&
-        !m.freezes.some(([a, b]) => d >= a && d <= b) &&
-        (m.total === null || m.used + m.future < m.total) &&
-        (!past || d <= m.vUntilMs),
-    );
+  // the end date could have been changed by the freeze trigger
+  const fresh = await prisma.clientMembership.findUniqueOrThrow({ where: { id: created.id } });
+  return {
+    id: created.id,
+    total: def.total,
+    services: def.services,
+    startMs: start.getTime(),
+    endMs: fresh.endDate.getTime(),
+    used: 0,
+    future: 0,
+    freezes,
+    status: fresh.status,
+    lastVisitMs: plan.lastVisitDay === undefined ? Infinity : todayMs + plan.lastVisitDay * DAY,
   };
-  const hourMult = (w: WK) => {
-    const h = new Date(w.start + TZ_SHIFT).getUTCHours();
-    return h >= 18 ? 2 : h <= 10 ? 1 : 0.7;
-  };
+}
 
-  // --- bookings and visits for past classes (chronologically)
-  let bookingsN = 0,
-    visitsN = 0;
+// Payments not linked to a membership (pending / failed / refunded).
+async function createExtraPayments(clientId: number, scenario: ClientScenario) {
+  const date = daysFromToday(scenario.registeredDay ?? -2);
+  for (const p of scenario.extraPayments ?? []) {
+    await prisma.payment.create({
+      data: {
+        clientId,
+        amount: p.amount,
+        method: p.method,
+        status: p.status,
+        purpose: 'PURCHASE',
+        createdAt: date,
+        paidAt: p.status === 'REFUNDED' ? date : null,
+      },
+    });
+  }
+}
+
+// ---------------------------------------------------------------- bookings and visits
+const localDayStart = (ms: number) => Math.floor((ms + TZ_SHIFT) / DAY) * DAY;
+
+// Evening classes are more popular than daytime ones.
+function hourFactor(w: WorkoutState) {
+  const hour = new Date(w.start + TZ_SHIFT).getUTCHours();
+  if (hour >= 18) return 2;
+  return hour <= 10 ? 1 : 0.7;
+}
+
+// Client's membership that suits the class, or undefined if the client cannot attend it.
+function findMembership(
+  client: ClientState,
+  w: WorkoutState,
+  catalog: Catalog,
+  isPast: boolean,
+): MembershipState | undefined {
+  if (w.status === 'CANCELLED' || w.booked >= w.capacity) return undefined;
+  if (client.busy.some(([from, to]) => w.start < to && from < w.end)) return undefined;
+
+  const day = localDayStart(w.start);
+  return client.memberships.find(
+    (m) =>
+      m.status !== 'CANCELLED' &&
+      m.services.has(catalog.typeService[w.typeId]) &&
+      day >= m.startMs &&
+      day <= m.endMs &&
+      !m.freezes.some(([from, to]) => day >= from && day <= to) &&
+      (m.total === null || m.used + m.future < m.total) &&
+      (!isPast || day <= m.lastVisitMs),
+  );
+}
+
+// Past classes, chronologically: bookings (5% cancelled) and visits (8% missed).
+async function createPastBookingsAndVisits(
+  workouts: WorkoutState[],
+  clients: ClientState[],
+  catalog: Catalog,
+  counters: Counters,
+) {
   for (const w of workouts) {
     if (w.end >= now) break;
-    for (const cs of clients) {
-      if (rnd() >= cs.p * BOOST * hourMult(w)) continue;
-      const m = eligible(cs, w, true);
-      if (!m) continue;
-      const cancelled = rnd() < 0.05;
-      const createdAt = new Date(w.start - (1 + Math.floor(rnd() * 3)) * DAY);
-      if (cancelled) {
+
+    for (const client of clients) {
+      if (random() >= client.scenario.attendance * ATTENDANCE_BOOST * hourFactor(w)) continue;
+      const membership = findMembership(client, w, catalog, true);
+      if (!membership) continue;
+
+      const isCancelled = random() < 0.05;
+      const createdAt = new Date(w.start - (1 + Math.floor(random() * 3)) * DAY);
+      const booking = {
+        clientId: client.clientId,
+        workoutId: w.id,
+        clientMembershipId: membership.id,
+      };
+
+      if (isCancelled) {
         await prisma.booking.create({
           data: {
-            clientId: cs.clientId,
-            workoutId: w.id,
-            clientMembershipId: m.id,
+            ...booking,
             status: 'CANCELLED',
             createdAt,
             cancelledAt: new Date(w.start - 6 * HOUR),
           },
         });
-        bookingsN++;
+        counters.bookings++;
         continue;
       }
-      const b = await prisma.booking.create({
-        data: { clientId: cs.clientId, workoutId: w.id, clientMembershipId: m.id, createdAt },
-      });
+
+      const created = await prisma.booking.create({ data: { ...booking, createdAt } });
       w.booked++;
-      cs.busy.push([w.start, w.end]);
-      bookingsN++;
-      const attended = rnd() > 0.08;
+      client.busy.push([w.start, w.end]);
+      counters.bookings++;
+
+      const isAttended = random() > 0.08;
       await prisma.visit.create({
         data: {
-          clientId: cs.clientId,
+          clientId: client.clientId,
           workoutId: w.id,
-          bookingId: b.id,
-          clientMembershipId: m.id,
-          status: attended ? 'ATTENDED' : 'MISSED',
-          visitedAt: new Date(w.start + 5 * 60_000),
+          bookingId: created.id,
+          clientMembershipId: membership.id,
+          status: isAttended ? 'ATTENDED' : 'MISSED',
+          visitedAt: new Date(w.start + 5 * MINUTE),
         },
       });
-      if (attended) m.used++;
-      visitsN++;
+      if (isAttended) membership.used++;
+      counters.visits++;
     }
   }
+}
 
-  // --- active freezes (after visits so they don't interfere with their generation)
-  for (const cs of clients) {
-    const def = SCEN[cs.idx]?.memberships ?? [];
-    for (let k = 0; k < def.length; k++) {
-      for (const f of (def[k].freezes ?? []).filter((x) => x.state === 'active')) {
-        const sd = dayDate(f.start),
-          ed = dayDate(f.start + f.days - 1);
+// Active freezes are created after the visits so they do not interfere with generating them.
+async function createActiveFreezes(clients: ClientState[]) {
+  for (const client of clients) {
+    for (const [index, plan] of client.scenario.memberships.entries()) {
+      const membership = client.memberships[index];
+      for (const f of (plan.freezes ?? []).filter((x) => x.state === 'active')) {
+        const from = daysFromToday(f.startDay);
+        const to = daysFromToday(f.startDay + f.days - 1);
         await prisma.freeze.create({
           data: {
-            clientMembershipId: cs.ms[k].id,
-            startDate: sd,
-            endDate: ed,
+            clientMembershipId: membership.id,
+            startDate: from,
+            endDate: to,
             days: f.days,
             status: 'ACTIVE',
-            createdAt: sd,
+            createdAt: from,
           },
         });
         const fresh = await prisma.clientMembership.findUniqueOrThrow({
-          where: { id: cs.ms[k].id },
+          where: { id: membership.id },
         });
-        cs.ms[k].freezes.push([sd.getTime(), ed.getTime()]);
-        cs.ms[k].endMs = fresh.endDate.getTime();
-        cs.ms[k].status = fresh.status;
+        membership.freezes.push([from.getTime(), to.getTime()]);
+        membership.endMs = fresh.endDate.getTime();
+        membership.status = fresh.status;
       }
     }
   }
+}
 
-  const book = async (cs: CS, w: WK, m: MS) => {
-    const cancelled = rnd() < 0.06;
-    await prisma.booking.create({
-      data: cancelled
-        ? {
-            clientId: cs.clientId,
-            workoutId: w.id,
-            clientMembershipId: m.id,
-            status: 'CANCELLED',
-            cancelledAt: new Date(now - HOUR),
-          }
-        : { clientId: cs.clientId, workoutId: w.id, clientMembershipId: m.id },
-    });
-    bookingsN++;
-    if (cancelled) return false;
-    w.booked++;
-    m.future++;
-    cs.busy.push([w.start, w.end]);
-    return true;
+// Booking for an upcoming class (6% are cancelled). Returns true if the seat is taken.
+async function bookUpcoming(
+  client: ClientState,
+  w: WorkoutState,
+  membership: MembershipState,
+  counters: Counters,
+): Promise<boolean> {
+  const isCancelled = random() < 0.06;
+  const booking = {
+    clientId: client.clientId,
+    workoutId: w.id,
+    clientMembershipId: membership.id,
   };
+  await prisma.booking.create({
+    data: isCancelled
+      ? { ...booking, status: 'CANCELLED', cancelledAt: new Date(now - HOUR) }
+      : booking,
+  });
+  counters.bookings++;
+  if (isCancelled) return false;
 
-  // --- demo: upcoming classes with exactly one free seat left
-  const demoSeats: { id: number; start: string; type: string }[] = [];
-  const typeName = (id: number) => Object.keys(types).find((k) => types[k] === id)!;
-  const demoCandidates = workouts.filter(
+  w.booked++;
+  membership.future++;
+  client.busy.push([w.start, w.end]);
+  return true;
+}
+
+// Demo: upcoming classes where exactly one free seat is left (capacity = booked + 1).
+async function createDemoSeats(
+  workouts: WorkoutState[],
+  clients: ClientState[],
+  catalog: Catalog,
+  counters: Counters,
+) {
+  const demoTypes = ['Хатха-йога', 'Пилатес', 'Бокс'];
+  const candidates = workouts.filter(
     (w) =>
       w.start > now + 12 * HOUR &&
       w.status === 'SCHEDULED' &&
-      ['Хатха-йога', 'Пилатес', 'Бокс'].includes(typeName(w.typeId)),
+      demoTypes.includes(catalog.typeNames[w.typeId]),
   );
-  for (const w of demoCandidates) {
-    if (demoSeats.length >= 3) break;
-    const need = 5;
-    w.capacity = need + 1;
-    await prisma.workout.update({ where: { id: w.id }, data: { capacity: need + 1 } });
-    let got = 0;
-    for (const cs of clients) {
-      if (got >= need) break;
-      const m = eligible(cs, w, false);
-      if (!m || cs.p === 0 || SCEN[cs.idx]?.memberships.some((x) => x.vUntil !== undefined))
-        continue;
-      if (await book(cs, w, m)) got++;
+
+  const demoSeats: { id: number; start: string; type: string }[] = [];
+  for (const w of candidates) {
+    if (demoSeats.length >= DEMO_SEATS_CLASSES) break;
+
+    w.capacity = DEMO_SEATS_BOOKED + 1;
+    await prisma.workout.update({ where: { id: w.id }, data: { capacity: w.capacity } });
+
+    let booked = 0;
+    for (const client of clients) {
+      if (booked >= DEMO_SEATS_BOOKED) break;
+      const membership = findMembership(client, w, catalog, false);
+      const hasLastVisitLimit = client.scenario.memberships.some(
+        (m) => m.lastVisitDay !== undefined,
+      );
+      if (!membership || client.scenario.attendance === 0 || hasLastVisitLimit) continue;
+      if (await bookUpcoming(client, w, membership, counters)) booked++;
     }
-    demoSeats.push({ id: w.id, start: new Date(w.start).toISOString(), type: typeName(w.typeId) });
-    if (got !== need) {
-      w.capacity = Math.max(got + 1, 1);
+
+    demoSeats.push({
+      id: w.id,
+      start: new Date(w.start).toISOString(),
+      type: catalog.typeNames[w.typeId],
+    });
+    if (booked !== DEMO_SEATS_BOOKED) {
+      // not enough suitable clients: still leave exactly one free seat
+      w.capacity = Math.max(booked + 1, 1);
       await prisma.workout.update({ where: { id: w.id }, data: { capacity: w.capacity } });
     }
   }
-  const demoIds = new Set(demoSeats.map((d) => d.id));
+  return demoSeats;
+}
 
-  // --- future bookings (except demo classes)
+// Upcoming bookings for all other future classes.
+async function createFutureBookings(
+  workouts: WorkoutState[],
+  clients: ClientState[],
+  catalog: Catalog,
+  demoIds: Set<number>,
+  counters: Counters,
+) {
   for (const w of workouts) {
     if (w.start <= now || demoIds.has(w.id)) continue;
-    for (const cs of clients) {
-      if (rnd() >= cs.p * BOOST * 0.9 * hourMult(w)) continue;
-      const m = eligible(cs, w, false);
-      if (!m || m.status === 'FROZEN' || m.vUntilMs !== Infinity) continue;
-      await book(cs, w, m);
+
+    for (const client of clients) {
+      if (random() >= client.scenario.attendance * ATTENDANCE_BOOST * 0.9 * hourFactor(w)) continue;
+      const membership = findMembership(client, w, catalog, false);
+      if (!membership || membership.status === 'FROZEN' || membership.lastVisitMs !== Infinity) {
+        continue;
+      }
+      await bookUpcoming(client, w, membership, counters);
     }
   }
+}
 
-  // --- finalization: past classes completed; expired memberships transitioned by a DB function
+// ---------------------------------------------------------------- finalization and report
+// Past classes become COMPLETED; expired memberships are moved to EXPIRED by a DB function.
+async function finalizeData(): Promise<number | undefined> {
   await prisma.$executeRaw`UPDATE workouts SET status = 'COMPLETED' WHERE status = 'SCHEDULED' AND end_time < now()`;
   const expired = await prisma.$queryRaw<{ n: number }[]>`SELECT expire_memberships() AS n`;
+  return expired[0]?.n;
+}
 
-  // --- totals
-  const counts = await prisma.$queryRawUnsafe<{ t: string; n: bigint }[]>(
-    [...TABLES, 'settings']
-      .map((t) => `SELECT '${t}' AS t, count(*) AS n FROM "${t}"`)
-      .join(' UNION ALL '),
-  );
+async function printSummary(
+  counters: Counters,
+  expiredCount: number | undefined,
+  demoSeats: unknown[],
+) {
+  const countSql = [...TABLES, 'settings']
+    .map((t) => `SELECT '${t}' AS t, count(*) AS n FROM "${t}"`)
+    .join(' UNION ALL ');
+  const counts = await prisma.$queryRawUnsafe<{ t: string; n: bigint }[]>(countSql);
   console.log('Строк по таблицам:');
   counts.forEach((r) => console.log(`  ${r.t.padEnd(20)} ${r.n}`));
+
   console.log(
-    `Записей создано: ${bookingsN}, отметок посещения: ${visitsN}, абонементов переведено в EXPIRED: ${expired[0]?.n}`,
+    `Записей создано: ${counters.bookings}, отметок посещения: ${counters.visits}, абонементов переведено в EXPIRED: ${expiredCount}`,
   );
   console.log('Занятия с одним свободным местом (демо):', JSON.stringify(demoSeats));
+
   const churn = await prisma.$queryRaw<
     { client_id: number; reason: string }[]
   >`SELECT client_id, reason FROM churn_clients(current_date)`;
   console.log(`Клиентов в оттоке на сегодня: ${churn.length}`);
   console.log(
-    'Учётные записи (пароль Demo123!): admin@bison.fit, manager@bison.fit, trainer1..7@bison.fit, client01..40@bison.fit',
+    `Учётные записи (пароль ${DEMO_PASSWORD}): admin@bison.fit, manager@bison.fit, trainer1..${TRAINERS.length}@bison.fit, client01..${CLIENTS_COUNT}@bison.fit`,
   );
+}
+
+// ---------------------------------------------------------------- main
+// Returns false if the DB is not empty and the seed was skipped.
+async function prepareDatabase(): Promise<boolean> {
+  const reset =
+    process.argv.includes('--reset') ||
+    process.env.SEED_RESET === '1' ||
+    process.env.SEED_RESET === 'true';
+
+  if (reset) {
+    const tables = TABLES.map((t) => `"${t}"`).join(', ');
+    await prisma.$executeRawUnsafe(`TRUNCATE TABLE ${tables} RESTART IDENTITY CASCADE`);
+    console.log('Таблицы очищены (TRUNCATE ... RESTART IDENTITY CASCADE), settings сохранены.');
+    return true;
+  }
+  if ((await prisma.user.count()) > 0) {
+    console.log(
+      'БД уже заполнена: seed пропущен (для перезаполнения: npm run seed -- --reset или SEED_RESET=1).',
+    );
+    return false;
+  }
+  return true;
+}
+
+async function main() {
+  if (!(await prepareDatabase())) return;
+
+  const passwordHash = await bcrypt.hash(DEMO_PASSWORD, 10);
+  const counters: Counters = { bookings: 0, visits: 0 };
+
+  // 1. staff, catalog, trainers, schedule
+  await createStaff(passwordHash);
+  const catalogBase = await createCatalog();
+  const trainerIds = await createTrainers(passwordHash);
+  const catalog: Catalog = { ...catalogBase, trainerIds };
+  const workouts = await createSchedule(catalog);
+
+  // 2. clients with memberships and payments
+  const clients = await createClients(passwordHash, catalog);
+
+  // 3. bookings and visits
+  await createPastBookingsAndVisits(workouts, clients, catalog, counters);
+  await createActiveFreezes(clients);
+  const demoSeats = await createDemoSeats(workouts, clients, catalog, counters);
+  const demoIds = new Set(demoSeats.map((d) => d.id));
+  await createFutureBookings(workouts, clients, catalog, demoIds, counters);
+
+  // 4. finalization
+  const expiredCount = await finalizeData();
+  await printSummary(counters, expiredCount, demoSeats);
 }
 
 main()
