@@ -100,7 +100,6 @@ export const paymentService = {
     return toPaymentDto(created);
   },
 
-  /** Client pays their own payment in PENDING status (demo card payment). */
   async payPending(id: number, clientId: number, simulate: 'success' | 'fail') {
     const payment = await prisma.payment.findUnique({ where: { id } });
     if (!payment || payment.clientId !== clientId) throw notFound('Платёж не найден');

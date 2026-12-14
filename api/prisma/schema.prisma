@@ -1,4 +1,3 @@
-// Bison Fitness — database schema (single source of truth for the API, diagrams and the report)
 
 generator client {
   provider      = "prisma-client-js"
@@ -140,7 +139,7 @@ model Membership {
   description  String? @db.Text
   price        Decimal @db.Decimal(10, 2)
   durationDays Int     @map("duration_days")
-  visitsTotal  Int?    @map("visits_total") // NULL = unlimited
+  visitsTotal  Int?    @map("visits_total")
   isActive     Boolean @default(true) @map("is_active")
 
   services          MembershipService[]
@@ -149,7 +148,6 @@ model Membership {
   @@map("memberships")
 }
 
-// M:N link between membership and service
 model MembershipService {
   membershipId Int @map("membership_id")
   serviceId    Int @map("service_id")

@@ -91,7 +91,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       await api.post('/auth/logout', { refreshToken }, false);
     } catch {
-      /* the local session is dropped regardless of the server response */
     }
     storeTokens(null, null);
     queryClient.clear();
@@ -111,7 +110,6 @@ export function useAuth(): AuthState {
   return ctx;
 }
 
-// Protected sections and the roles allowed to access them (must match App.tsx and RequireRole).
 const PROTECTED_SECTIONS: { prefix: string; roles: Role[] }[] = [
   { prefix: '/cabinet', roles: ['CLIENT'] },
   { prefix: '/trainer', roles: ['TRAINER'] },
@@ -121,7 +119,6 @@ const PROTECTED_SECTIONS: { prefix: string; roles: Role[] }[] = [
   { prefix: '/profile', roles: ['TRAINER', 'ADMIN', 'MANAGER'] },
 ];
 
-/** Whether the role may open the path (ignoring query/hash). Public paths are open to everyone. */
 export function canAccessPath(path: string, role: Role): boolean {
   const pathname = path.split(/[?#]/)[0];
   const section = PROTECTED_SECTIONS.find(

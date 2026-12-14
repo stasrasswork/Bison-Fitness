@@ -1,4 +1,5 @@
 import type { User } from './types';
+import { t } from '../i18n';
 
 export class ApiError extends Error {
   status: number;
@@ -35,7 +36,6 @@ export function storeTokens(access: string | null, refresh: string | null): void
     if (refresh) localStorage.setItem(REFRESH_KEY, refresh);
     else localStorage.removeItem(REFRESH_KEY);
   } catch {
-    /* storage is unavailable: the session lives until reload */
   }
 }
 
@@ -47,16 +47,15 @@ async function parseError(res: Response): Promise<ApiError> {
       return new ApiError(
         res.status,
         err.code ?? 'ERROR',
-        err.message ?? 'Ошибка запроса',
+        err.message ?? t('Ошибка запроса'),
         err.details,
       );
   } catch {
-    /* body is not JSON */
   }
   return new ApiError(
     res.status,
     'HTTP_' + res.status,
-    'Не удалось выполнить запрос. Попробуйте позже.',
+    t('Не удалось выполнить запрос. Попробуйте позже.'),
   );
 }
 
@@ -119,7 +118,7 @@ async function rawFetch(path: string, opts: RequestOptions): Promise<Response> {
     throw new ApiError(
       0,
       'NETWORK',
-      'Нет связи с сервером. Проверьте подключение и повторите попытку.',
+      t('Нет связи с сервером. Проверьте подключение и повторите попытку.'),
     );
   }
 }

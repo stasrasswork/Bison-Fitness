@@ -12,7 +12,7 @@ import {
 } from './tokenService.js';
 import { toUserDto } from './mappers.js';
 import { newUserCredentials } from './newUserCredentials.js';
-import { parseDateOnly } from '../utils/dates.js';
+import { parseDateOnly, parseOptionalDateOnly } from '../utils/dates.js';
 
 const DUMMY_HASH = bcrypt.hashSync('dummy-password-for-timing', 4);
 
@@ -103,12 +103,7 @@ export const authService = {
         await tx.client.update({
           where: { id: user.client.id },
           data: {
-            birthDate:
-              input.birthDate === undefined
-                ? undefined
-                : input.birthDate === null
-                  ? null
-                  : parseDateOnly(input.birthDate),
+            birthDate: parseOptionalDateOnly(input.birthDate),
             notes: input.notes,
           },
         });

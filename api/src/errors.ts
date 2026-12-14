@@ -108,7 +108,6 @@ const CONSTRAINT_MESSAGES: Array<[RegExp, DbErrorInfo]> = [
 
 const DRIVER_MARKER = 'Error occurred during query execution:';
 
-/** Error text without the source code fragment that Prisma prepends to the message. */
 function extractText(err: unknown): string {
   if (!err || typeof err !== 'object') return String(err ?? '');
   const e = err as {

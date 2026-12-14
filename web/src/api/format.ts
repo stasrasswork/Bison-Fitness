@@ -1,22 +1,18 @@
+import { locale, plural as i18nPlural } from '../i18n';
+
 const TZ = 'Europe/Minsk';
 
-const dateFmt = new Intl.DateTimeFormat('ru-RU', {
-  timeZone: TZ,
-  day: '2-digit',
-  month: '2-digit',
-  year: 'numeric',
-});
-const timeFmt = new Intl.DateTimeFormat('ru-RU', {
-  timeZone: TZ,
-  hour: '2-digit',
-  minute: '2-digit',
-});
-const dayLongFmt = new Intl.DateTimeFormat('ru-RU', {
-  timeZone: TZ,
-  weekday: 'long',
-  day: 'numeric',
-  month: 'long',
-});
+// Intl formatters are cached per locale because the UI language can change at runtime.
+const cache = new Map<string, Intl.DateTimeFormat>();
+function dtf(key: string, options: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
+  const id = `${locale()}|${key}`;
+  let f = cache.get(id);
+  if (!f) {
+    f = new Intl.DateTimeFormat(locale(), { timeZone: TZ, ...options });
+    cache.set(id, f);
+  }
+  return f;
+}
 const isoDayFmt = new Intl.DateTimeFormat('en-CA', {
   timeZone: TZ,
   year: 'numeric',
@@ -26,17 +22,19 @@ const isoDayFmt = new Intl.DateTimeFormat('en-CA', {
 
 export function fmtDate(value: string | null | undefined): string {
   if (!value) return '-';
-  return dateFmt.format(new Date(value.length === 10 ? value + 'T12:00:00Z' : value));
+  return dtf('date', { day: '2-digit', month: '2-digit', year: 'numeric' }).format(
+    new Date(value.length === 10 ? value + 'T12:00:00Z' : value),
+  );
 }
 export function fmtTime(value: string): string {
-  return timeFmt.format(new Date(value));
+  return dtf('time', { hour: '2-digit', minute: '2-digit' }).format(new Date(value));
 }
 export function fmtDateTime(value: string | null | undefined): string {
   if (!value) return '-';
   return fmtDate(value) + ' ' + fmtTime(value);
 }
 export function fmtDayLong(value: string): string {
-  const s = dayLongFmt.format(new Date(value));
+  const s = dtf('dayLong', { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date(value));
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
 export function isoDay(value: string | Date): string {
@@ -57,21 +55,18 @@ export function mondayOf(day: string): string {
 }
 export function fmtMoney(value: string | number): string {
   const n = typeof value === 'number' ? value : Number(value);
-  return n.toLocaleString('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' BYN';
+  return n.toLocaleString(locale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' BYN';
 }
 export function fmtNumber(n: number, digits = 0): string {
-  return n.toLocaleString('ru-RU', {
+  return n.toLocaleString(locale(), {
     minimumFractionDigits: digits,
     maximumFractionDigits: digits,
   });
 }
 
+/** Russian plural forms; English uses one / other. Delegates to the i18n module. */
 export function plural(n: number, one: string, few: string, many: string): string {
-  const m10 = n % 10;
-  const m100 = n % 100;
-  if (m10 === 1 && m100 !== 11) return one;
-  if (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) return few;
-  return many;
+  return i18nPlural(n, one, few, many);
 }
 
 export const ROLE_LABEL: Record<string, string> = {
@@ -114,6 +109,7 @@ export const FREEZE_STATUS: Record<string, string> = {
   CANCELLED: 'Отменена',
 };
 export const WEEKDAYS_SHORT = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
+// Source strings; render through t() at the call site. Keep these keys in sync with dict files.
 export const SETTING_LABEL: Record<string, string> = {
   freeze_max_days: 'Максимальная длительность заморозки, дней',
   freeze_max_per_year: 'Максимальное число заморозок в год',

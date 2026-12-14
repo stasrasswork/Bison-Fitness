@@ -3,28 +3,36 @@ import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../api/client';
 import type { Booking, Page, Workout } from '../api/types';
-import { fmtDateTime, fmtTime, plural, WORKOUT_STATUS } from '../api/format';
+import { fmtDateTime, fmtTime, WORKOUT_STATUS } from '../api/format';
 import { useAuth } from '../auth/AuthContext';
+import { useI18n } from '../i18n';
 import { Badge, ConfirmModal } from './ui';
 import { errorText } from './States';
 import { useToast } from './Toast';
 
 export function Seats({ workout }: { workout: Workout }) {
+  const { t, plural } = useI18n();
   const pct = workout.capacity > 0 ? Math.round((workout.booked / workout.capacity) * 100) : 0;
+  const seatWord = plural(workout.free, t('место'), t('места'), t('мест'));
   return (
-    <div className="seats" title={'Занято ' + workout.booked + ' из ' + workout.capacity}>
+    <div
+      className="seats"
+      title={t('Занято {booked} из {capacity}', {
+        booked: workout.booked,
+        capacity: workout.capacity,
+      })}
+    >
       <div className="seats-bar" aria-hidden="true">
         <span style={{ width: pct + '%' }} />
       </div>
       <span className={workout.free === 0 ? 'seats-text seats-none' : 'seats-text'}>
         {workout.free === 0
-          ? 'Мест нет'
-          : 'Свободно ' +
-            workout.free +
-            ' ' +
-            plural(workout.free, 'место', 'места', 'мест') +
-            ' из ' +
-            workout.capacity}
+          ? t('Мест нет')
+          : t('Свободно {free} {word} из {capacity}', {
+              free: workout.free,
+              word: seatWord,
+              capacity: workout.capacity,
+            })}
       </span>
     </div>
   );
@@ -34,12 +42,35 @@ export function useMyActiveBookings(enabled: boolean) {
   return useQuery({
     queryKey: ['bookings', 'my', 'booked'],
     enabled,
-    queryFn: () => api.get<Page<Booking>>('/bookings/my', { status: 'BOOKED', pageSize: 100 }),
+    // Only today and later: past bookings would push upcoming ones out of the first page.
+    queryFn: () => {
+      const dayStart = new Date();
+      dayStart.setHours(0, 0, 0, 0);
+      return api.get<Page<Booking>>('/bookings/my', {
+        status: 'BOOKED',
+        from: dayStart.toISOString(),
+        pageSize: 100,
+      });
+    },
   });
+}
+
+function findOverlapping(workout: Workout, bookings: Booking[]): Booking | undefined {
+  const start = new Date(workout.startTime).getTime();
+  const end = new Date(workout.endTime).getTime();
+  return bookings.find(
+    (b) =>
+      b.status === 'BOOKED' &&
+      b.workoutId !== workout.id &&
+      b.workout.status !== 'CANCELLED' &&
+      new Date(b.workout.startTime).getTime() < end &&
+      new Date(b.workout.endTime).getTime() > start,
+  );
 }
 
 export function WorkoutAction({ workout, bookings }: { workout: Workout; bookings: Booking[] }) {
   const { user } = useAuth();
+  const { t } = useI18n();
   const qc = useQueryClient();
   const toast = useToast();
   const [confirm, setConfirm] = useState<Booking | null>(null);
@@ -57,7 +88,10 @@ export function WorkoutAction({ workout, bookings }: { workout: Workout; booking
     mutationFn: () => api.post<Booking>('/bookings', { workoutId: workout.id }),
     onSuccess: () => {
       toast.success(
-        'Вы записаны на занятие «' + workout.type.name + '» ' + fmtDateTime(workout.startTime),
+        t('Вы записаны на занятие «{type}» {date}', {
+          type: workout.type.name,
+          date: fmtDateTime(workout.startTime),
+        }),
       );
       refresh();
     },
@@ -69,7 +103,7 @@ export function WorkoutAction({ workout, bookings }: { workout: Workout; booking
   const cancel = useMutation({
     mutationFn: (id: number) => api.post<Booking>('/bookings/' + id + '/cancel'),
     onSuccess: () => {
-      toast.success('Запись отменена, посещение возвращено в абонемент');
+      toast.success(t('Запись отменена, посещение возвращено в абонемент'));
       setConfirm(null);
       refresh();
     },
@@ -86,7 +120,7 @@ export function WorkoutAction({ workout, bookings }: { workout: Workout; booking
         to="/login"
         state={{ from: '/workouts/' + workout.id }}
       >
-        Войти для записи
+        {t('Войти для записи')}
       </Link>
     );
   }
@@ -94,27 +128,24 @@ export function WorkoutAction({ workout, bookings }: { workout: Workout; booking
   if (mine) {
     return (
       <>
-        <Badge label="Вы записаны" tone="ok" />
+        <Badge label={t('Вы записаны')} tone="ok" />
         {!started && (
           <button
             type="button"
             className="btn btn-secondary btn-sm"
             onClick={() => setConfirm(mine)}
           >
-            Отменить запись
+            {t('Отменить запись')}
           </button>
         )}
         {confirm && (
           <ConfirmModal
-            title="Отмена записи"
-            text={
-              'Отменить запись на «' +
-              workout.type.name +
-              '» ' +
-              fmtDateTime(workout.startTime) +
-              '? Отмена возможна не позднее чем за 2 часа до начала.'
-            }
-            confirmLabel="Отменить запись"
+            title={t('Отмена записи')}
+            text={t('Отменить запись на «{type}» {date}? Отмена возможна не позднее чем за 2 часа до начала.', {
+              type: workout.type.name,
+              date: fmtDateTime(workout.startTime),
+            })}
+            confirmLabel={t('Отменить запись')}
             danger
             busy={cancel.isPending}
             onConfirm={() => cancel.mutate(confirm.id)}
@@ -125,21 +156,39 @@ export function WorkoutAction({ workout, bookings }: { workout: Workout; booking
     );
   }
   if (started) return null;
+  const overlapping = findOverlapping(workout, bookings);
+  if (overlapping) {
+    return (
+      <button
+        type="button"
+        className="btn btn-secondary btn-sm btn-book"
+        disabled
+        title={t('У вас уже есть запись на «{type}» {date}', {
+          type: overlapping.workout.type.name,
+          date: fmtDateTime(overlapping.workout.startTime),
+        })}
+      >
+        {t('Время занято')}
+      </button>
+    );
+  }
   return (
     <button
       type="button"
-      className="btn btn-primary btn-sm"
+      className="btn btn-primary btn-sm btn-book"
       disabled={workout.free === 0 || book.isPending}
+      aria-busy={book.isPending}
       onClick={() => book.mutate()}
     >
-      {book.isPending ? 'Записываем...' : workout.free === 0 ? 'Мест нет' : 'Записаться'}
+      {book.isPending ? t('Записываем...') : workout.free === 0 ? t('Мест нет') : t('Записаться')}
     </button>
   );
 }
 
 export function WorkoutStatusBadge({ status }: { status: string }) {
+  const { t } = useI18n();
   if (status === 'SCHEDULED') return null;
-  return <Badge status={status} label={WORKOUT_STATUS[status]} />;
+  return <Badge status={status} label={t(WORKOUT_STATUS[status] ?? '')} />;
 }
 
 export function timeRange(w: Workout): string {

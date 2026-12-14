@@ -3,6 +3,7 @@ import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-do
 import { useAuth } from '../auth/AuthContext';
 import type { Role } from '../api/types';
 import { ROLE_LABEL } from '../api/format';
+import { useI18n } from '../i18n';
 import { LogoMark } from './Logo';
 
 interface NavItem {
@@ -25,7 +26,7 @@ function navFor(role: Role | null): NavItem[] {
       ];
     case 'ADMIN':
       return [
-        { to: '/analytics/summary', label: 'Дашборды' },
+        { to: '/analytics', label: 'Дашборды' },
         { to: '/admin/clients', label: 'Клиенты' },
         { to: '/admin/schedule', label: 'Расписание' },
         { to: '/admin/bookings', label: 'Записи' },
@@ -35,7 +36,7 @@ function navFor(role: Role | null): NavItem[] {
       ];
     case 'MANAGER':
       return [
-        { to: '/analytics/summary', label: 'Дашборды' },
+        { to: '/analytics', label: 'Дашборды' },
         { to: '/settings', label: 'Настройки' },
       ];
     default:
@@ -49,6 +50,7 @@ function navFor(role: Role | null): NavItem[] {
 
 export function Layout() {
   const { user, logout } = useAuth();
+  const { t, lang, setLang } = useI18n();
   const [open, setOpen] = useState(false);
   const location = useLocation();
   const navigate = useNavigate();
@@ -68,18 +70,18 @@ export function Layout() {
   return (
     <div className="app">
       <a className="skip-link" href="#main">
-        К содержимому
+        {t('К содержимому')}
       </a>
       <header className="navbar">
         <div className="navbar-inner container">
-          <Link to="/" className="brand" aria-label="Bison Fitness, на главную">
+          <Link to="/" className="brand" aria-label={t('Bison Fitness, на главную')}>
             <LogoMark size={34} />
             <span>Bison Fitness</span>
           </Link>
           <button
             type="button"
             className="burger"
-            aria-label={open ? 'Закрыть меню' : 'Открыть меню'}
+            aria-label={open ? t('Закрыть меню') : t('Открыть меню')}
             aria-expanded={open}
             aria-controls="main-nav"
             onClick={() => setOpen((v) => !v)}
@@ -91,7 +93,7 @@ export function Layout() {
           <nav
             id="main-nav"
             className={'nav' + (open ? ' nav-open' : '')}
-            aria-label="Основное меню"
+            aria-label={t('Основное меню')}
           >
             <ul className="nav-links">
               {items.map((i) => (
@@ -101,7 +103,7 @@ export function Layout() {
                     end={i.to === '/'}
                     className={({ isActive }) => 'nav-link' + (isActive ? ' active' : '')}
                   >
-                    {i.label}
+                    {t(i.label)}
                   </NavLink>
                 </li>
               ))}
@@ -112,27 +114,45 @@ export function Layout() {
                   <Link
                     to={user.role === 'CLIENT' ? '/cabinet/profile' : '/profile'}
                     className="user-chip"
-                    title="Профиль"
+                    title={t('Профиль')}
                   >
                     <span className="user-name">{user.fullName}</span>
-                    <span className="user-role">{ROLE_LABEL[user.role]}</span>
+                    <span className="user-role">{t(ROLE_LABEL[user.role])}</span>
                   </Link>
                   <button type="button" className="btn btn-secondary btn-sm" onClick={onLogout}>
-                    Выйти
+                    {t('Выйти')}
                   </button>
                 </>
               ) : (
                 <>
                   <Link to="/login" className="btn btn-secondary btn-sm">
-                    Войти
+                    {t('Войти')}
                   </Link>
                   <Link to="/register" className="btn btn-primary btn-sm">
-                    Регистрация
+                    {t('Регистрация')}
                   </Link>
                 </>
               )}
             </div>
           </nav>
+          <div className="seg lang-switch" role="group" aria-label={t('Язык интерфейса')}>
+            <button
+              type="button"
+              className={lang === 'ru' ? 'on' : ''}
+              aria-pressed={lang === 'ru'}
+              onClick={() => setLang('ru')}
+            >
+              RU
+            </button>
+            <button
+              type="button"
+              className={lang === 'en' ? 'on' : ''}
+              aria-pressed={lang === 'en'}
+              onClick={() => setLang('en')}
+            >
+              EN
+            </button>
+          </div>
         </div>
       </header>
       <main id="main" className="container main">
@@ -145,9 +165,11 @@ export function Layout() {
             <span>Bison Fitness</span>
           </div>
           <p>
-            Фитнес-клуб Bison Fitness. Минск, пр-т Независимости, 1. Ежедневно с 07:00 до 23:00.
+            {t('Фитнес-клуб Bison Fitness. Минск, пр-т Независимости, 1. Ежедневно с 07:00 до 23:00.')}
           </p>
-          <p className="muted">© 2026 Bison Fitness. Учебный проект: оплата в демо-режиме.</p>
+          <p className="muted">
+            {t('© 2026 Bison Fitness. Учебный проект: оплата в демо-режиме.')}
+          </p>
         </div>
       </footer>
     </div>
@@ -155,15 +177,16 @@ export function Layout() {
 }
 
 function SubNav({ items }: { items: NavItem[] }) {
+  const { t } = useI18n();
   return (
-    <nav className="subnav" aria-label="Разделы">
+    <nav className="subnav" aria-label={t('Разделы')}>
       {items.map((i) => (
         <NavLink
           key={i.to}
           to={i.to}
           className={({ isActive }) => 'subnav-link' + (isActive ? ' active' : '')}
         >
-          {i.label}
+          {t(i.label)}
         </NavLink>
       ))}
     </nav>
@@ -216,6 +239,7 @@ export function AnalyticsLayout() {
           { to: '/analytics/churn', label: 'Отток' },
           { to: '/analytics/sales', label: 'Продажи' },
           { to: '/analytics/attendance', label: 'Посещаемость' },
+          { to: '/analytics/reports', label: 'Отчёты' },
         ]}
       />
       <Outlet />

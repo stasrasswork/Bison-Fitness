@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
+import { useI18n } from '../i18n';
 
 type Kind = 'success' | 'error' | 'info';
 interface ToastItem {
@@ -16,6 +17,7 @@ const ToastContext = createContext<ToastApi | null>(null);
 let counter = 0;
 
 export function ToastProvider({ children }: { children: ReactNode }) {
+  const { t } = useI18n();
   const [items, setItems] = useState<ToastItem[]>([]);
   const push = useCallback((kind: Kind, text: string) => {
     const id = ++counter;
@@ -47,7 +49,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             <button
               type="button"
               className="toast-close"
-              aria-label="Закрыть"
+              aria-label={t('Закрыть')}
               onClick={() => setItems((p) => p.filter((x) => x.id !== i.id))}
             >
               ×

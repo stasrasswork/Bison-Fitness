@@ -14,6 +14,7 @@ import {
   WORKOUT_STATUS,
 } from '../api/format';
 import { useAuth } from '../auth/AuthContext';
+import { useI18n } from '../i18n';
 import { Empty, errorText, QueryState } from '../components/States';
 import { Badge, ConfirmModal, Field, PageHeader, Pagination } from '../components/ui';
 import { DataTable } from '../components/DataTable';
@@ -21,6 +22,7 @@ import { useToast } from '../components/Toast';
 import { timeRange } from '../components/WorkoutParts';
 
 export function TrainerSchedulePage() {
+  const { t } = useI18n();
   const [from, setFrom] = useState(todayIso());
   const [days, setDays] = useState('14');
   const [page, setPage] = useState(1);
@@ -38,12 +40,12 @@ export function TrainerSchedulePage() {
   return (
     <>
       <PageHeader
-        title="Моё расписание"
-        subtitle="Откройте занятие, чтобы увидеть список записавшихся и отметить посещаемость."
+        title={t('Моё расписание')}
+        subtitle={t('Откройте занятие, чтобы увидеть список записавшихся и отметить посещаемость.')}
       />
       <section className="filters">
         <label>
-          <span className="field-label">С даты</span>
+          <span className="field-label">{t('С даты')}</span>
           <input
             type="date"
             value={from}
@@ -56,7 +58,7 @@ export function TrainerSchedulePage() {
           />
         </label>
         <label>
-          <span className="field-label">Период</span>
+          <span className="field-label">{t('Период')}</span>
           <select
             value={days}
             onChange={(e) => {
@@ -64,16 +66,16 @@ export function TrainerSchedulePage() {
               setPage(1);
             }}
           >
-            <option value="7">7 дней</option>
-            <option value="14">14 дней</option>
-            <option value="30">30 дней</option>
+            <option value="7">{t('7 дней')}</option>
+            <option value="14">{t('14 дней')}</option>
+            <option value="30">{t('30 дней')}</option>
           </select>
         </label>
       </section>
       <QueryState
         q={q}
         isEmpty={(d) => d.items.length === 0}
-        empty={<Empty title="Занятий в выбранный период нет" />}
+        empty={<Empty title={t('Занятий в выбранный период нет')} />}
       >
         {(d) => {
           const groups = new Map<string, Workout[]>();
@@ -100,10 +102,13 @@ export function TrainerSchedulePage() {
                           </div>
                           <div className="workout-seats">
                             <span>
-                              Записано: {w.booked} из {w.capacity}
+                              {t('Записано: {booked} из {capacity}', {
+                                booked: w.booked,
+                                capacity: w.capacity,
+                              })}
                             </span>{' '}
                             {w.status !== 'SCHEDULED' && (
-                              <Badge status={w.status} label={WORKOUT_STATUS[w.status]} />
+                              <Badge status={w.status} label={t(WORKOUT_STATUS[w.status])} />
                             )}
                           </div>
                           <div className="workout-actions">
@@ -111,7 +116,7 @@ export function TrainerSchedulePage() {
                               className="btn btn-primary btn-sm"
                               to={'/trainer/workouts/' + w.id}
                             >
-                              Список и посещаемость
+                              {t('Список и посещаемость')}
                             </Link>
                           </div>
                         </li>
@@ -135,6 +140,7 @@ export function TrainerSchedulePage() {
 }
 
 function AddBooking({ workoutId, onDone }: { workoutId: number; onDone: () => void }) {
+  const { t } = useI18n();
   const toast = useToast();
   const [clientId, setClientId] = useState('');
   const clients = useQuery({
@@ -150,7 +156,7 @@ function AddBooking({ workoutId, onDone }: { workoutId: number; onDone: () => vo
   const book = useMutation({
     mutationFn: () => api.post<Booking>('/bookings', { workoutId, clientId: Number(clientId) }),
     onSuccess: () => {
-      toast.success('Клиент записан на занятие');
+      toast.success(t('Клиент записан на занятие'));
       setClientId('');
       onDone();
     },
@@ -158,11 +164,11 @@ function AddBooking({ workoutId, onDone }: { workoutId: number; onDone: () => vo
   });
   return (
     <section className="card">
-      <h2>Записать клиента на занятие</h2>
+      <h2>{t('Записать клиента на занятие')}</h2>
       <div className="inline-form">
-        <Field label="Клиент">
+        <Field label={t('Клиент')}>
           <select value={clientId} onChange={(e) => setClientId(e.target.value)}>
-            <option value="">Выберите клиента</option>
+            <option value="">{t('Выберите клиента')}</option>
             {(clients.data?.items ?? []).map((c) => (
               <option key={c.id} value={c.id}>
                 {c.fullName}
@@ -176,7 +182,7 @@ function AddBooking({ workoutId, onDone }: { workoutId: number; onDone: () => vo
           disabled={!clientId || book.isPending}
           onClick={() => book.mutate()}
         >
-          Записать
+          {t('Записать')}
         </button>
       </div>
     </section>
@@ -184,6 +190,7 @@ function AddBooking({ workoutId, onDone }: { workoutId: number; onDone: () => vo
 }
 
 export function RosterPage() {
+  const { t } = useI18n();
   const { id } = useParams();
   const { user } = useAuth();
   const qc = useQueryClient();
@@ -212,7 +219,7 @@ export function RosterPage() {
   const cancel = useMutation({
     mutationFn: (bookingId: number) => api.post('/bookings/' + bookingId + '/cancel'),
     onSuccess: () => {
-      toast.success('Запись отменена');
+      toast.success(t('Запись отменена'));
       setCancelFor(null);
       refresh();
     },
@@ -226,7 +233,7 @@ export function RosterPage() {
   return (
     <>
       <p>
-        <Link to={back}>← К расписанию</Link>
+        <Link to={back}>{t('← К расписанию')}</Link>
       </p>
       <QueryState q={q}>
         {(r) => {
@@ -246,27 +253,30 @@ export function RosterPage() {
                   r.workout.trainer.fullName
                 }
                 actions={
-                  <Badge status={r.workout.status} label={WORKOUT_STATUS[r.workout.status]} />
+                  <Badge status={r.workout.status} label={t(WORKOUT_STATUS[r.workout.status])} />
                 }
               />
               {!started && (
                 <div className="notice">
-                  Занятие ещё не началось: посещаемость можно отмечать после начала.
+                  {t('Занятие ещё не началось: посещаемость можно отмечать после начала.')}
                 </div>
               )}
               <section className="card">
                 <h2>
-                  Записавшиеся ({active.length} из {r.workout.capacity})
+                  {t('Записавшиеся ({active} из {capacity})', {
+                    active: active.length,
+                    capacity: r.workout.capacity,
+                  })}
                 </h2>
                 {r.items.length === 0 ? (
-                  <Empty title="На занятие никто не записан" />
+                  <Empty title={t('На занятие никто не записан')} />
                 ) : (
                   <DataTable
                     rows={r.items}
                     rowKey={(i) => i.bookingId}
                     columns={[
                       {
-                        header: 'Клиент',
+                        header: t('Клиент'),
                         render: (i) =>
                           isAdmin ? (
                             <Link to={'/admin/clients/' + i.clientId}>{i.clientName}</Link>
@@ -275,20 +285,23 @@ export function RosterPage() {
                           ),
                       },
                       {
-                        header: 'Запись',
-                        render: (i) => <Badge status={i.status} label={BOOKING_STATUS[i.status]} />,
+                        header: t('Запись'),
+                        render: (i) => <Badge status={i.status} label={t(BOOKING_STATUS[i.status])} />,
                       },
                       {
-                        header: 'Посещение',
+                        header: t('Посещение'),
                         render: (i) =>
                           i.visit ? (
-                            <Badge status={i.visit.status} label={VISIT_STATUS[i.visit.status]} />
+                            <Badge
+                              status={i.visit.status}
+                              label={t(VISIT_STATUS[i.visit.status])}
+                            />
                           ) : (
-                            <span className="muted">Не отмечено</span>
+                            <span className="muted">{t('Не отмечено')}</span>
                           ),
                       },
                       {
-                        header: 'Действия',
+                        header: t('Действия'),
                         render: (i) =>
                           i.status !== 'BOOKED' ? (
                             '-'
@@ -304,7 +317,7 @@ export function RosterPage() {
                                   mark.mutate({ clientId: i.clientId, status: 'ATTENDED' })
                                 }
                               >
-                                Пришёл
+                                {t('Пришёл')}
                               </button>
                               <button
                                 type="button"
@@ -316,7 +329,7 @@ export function RosterPage() {
                                   mark.mutate({ clientId: i.clientId, status: 'MISSED' })
                                 }
                               >
-                                Не пришёл
+                                {t('Не пришёл')}
                               </button>
                               {i.visit && (
                                 <button
@@ -327,7 +340,7 @@ export function RosterPage() {
                                     mark.mutate({ clientId: i.clientId, status: null })
                                   }
                                 >
-                                  Снять отметку
+                                  {t('Снять отметку')}
                                 </button>
                               )}
                               {isAdmin && !i.visit && (
@@ -338,7 +351,7 @@ export function RosterPage() {
                                     setCancelFor({ bookingId: i.bookingId, name: i.clientName })
                                   }
                                 >
-                                  Отменить запись
+                                  {t('Отменить запись')}
                                 </button>
                               )}
                             </div>
@@ -357,9 +370,12 @@ export function RosterPage() {
       </QueryState>
       {cancelFor && (
         <ConfirmModal
-          title="Отмена записи"
-          text={'Отменить запись клиента ' + cancelFor.name + '? Посещение вернётся в абонемент.'}
-          confirmLabel="Отменить запись"
+          title={t('Отмена записи')}
+          text={t(
+            'Отменить запись клиента {name}? Посещение вернётся в абонемент.',
+            { name: cancelFor.name },
+          )}
+          confirmLabel={t('Отменить запись')}
           danger
           busy={cancel.isPending}
           onConfirm={() => cancel.mutate(cancelFor.bookingId)}

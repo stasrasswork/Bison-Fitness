@@ -17,6 +17,7 @@ import { Empty, errorText, QueryState } from '../components/States';
 import { Badge, ConfirmModal, Field, Modal, PageHeader, Pagination } from '../components/ui';
 import { useToast } from '../components/Toast';
 import { timeRange } from '../components/WorkoutParts';
+import { useI18n } from '../i18n';
 
 function useClientOptions() {
   return useQuery({
@@ -32,6 +33,7 @@ function useClientOptions() {
 }
 
 export function AdminBookingsPage() {
+  const { t } = useI18n();
   const qc = useQueryClient();
   const toast = useToast();
   const clients = useClientOptions();
@@ -54,7 +56,7 @@ export function AdminBookingsPage() {
   const cancel = useMutation({
     mutationFn: (b: Booking) => api.post('/bookings/' + b.id + '/cancel'),
     onSuccess: () => {
-      toast.success('Запись отменена');
+      toast.success(t('Запись отменена'));
       setCancelFor(null);
       qc.invalidateQueries({ queryKey: ['bookings'] });
       qc.invalidateQueries({ queryKey: ['workouts'] });
@@ -67,17 +69,19 @@ export function AdminBookingsPage() {
   return (
     <>
       <PageHeader
-        title="Записи на занятия"
-        subtitle="Чтобы записать клиента или отметить посещение, откройте занятие в редакторе расписания (кнопка «Записи»)."
+        title={t('Записи на занятия')}
+        subtitle={t(
+          'Чтобы записать клиента или отметить посещение, откройте занятие в редакторе расписания (кнопка «Записи»).',
+        )}
         actions={
           <Link className="btn btn-primary" to="/admin/schedule">
-            Перейти к расписанию
+            {t('Перейти к расписанию')}
           </Link>
         }
       />
       <section className="filters">
         <label>
-          <span className="field-label">Клиент</span>
+          <span className="field-label">{t('Клиент')}</span>
           <select
             value={clientId}
             onChange={(e) => {
@@ -85,7 +89,7 @@ export function AdminBookingsPage() {
               setPage(1);
             }}
           >
-            <option value="">Все клиенты</option>
+            <option value="">{t('Все клиенты')}</option>
             {(clients.data?.items ?? []).map((c) => (
               <option key={c.id} value={c.id}>
                 {c.fullName}
@@ -94,7 +98,7 @@ export function AdminBookingsPage() {
           </select>
         </label>
         <label>
-          <span className="field-label">Статус</span>
+          <span className="field-label">{t('Статус')}</span>
           <select
             value={status}
             onChange={(e) => {
@@ -102,16 +106,16 @@ export function AdminBookingsPage() {
               setPage(1);
             }}
           >
-            <option value="BOOKED">Активные</option>
-            <option value="CANCELLED">Отменённые</option>
-            <option value="">Все</option>
+            <option value="BOOKED">{t('Активные')}</option>
+            <option value="CANCELLED">{t('Отменённые')}</option>
+            <option value="">{t('Все')}</option>
           </select>
         </label>
       </section>
       <QueryState
         q={q}
         isEmpty={(d) => d.items.length === 0}
-        empty={<Empty title="Записей не найдено" />}
+        empty={<Empty title={t('Записей не найдено')} />}
       >
         {(d) => (
           <>
@@ -120,29 +124,29 @@ export function AdminBookingsPage() {
               rowKey={(b) => b.id}
               columns={[
                 {
-                  header: 'Клиент',
+                  header: t('Клиент'),
                   render: (b) => (
                     <Link to={'/admin/clients/' + b.clientId}>
-                      {b.clientName ?? 'Клиент №' + b.clientId}
+                      {b.clientName ?? t('Клиент №{id}', { id: b.clientId })}
                     </Link>
                   ),
                 },
                 {
-                  header: 'Занятие',
+                  header: t('Занятие'),
                   render: (b) => (
                     <Link to={'/admin/workouts/' + b.workoutId}>{b.workout.type.name}</Link>
                   ),
                 },
                 {
-                  header: 'Дата',
+                  header: t('Дата'),
                   render: (b) => fmtDate(b.workout.startTime) + ', ' + timeRange(b.workout),
                 },
                 {
-                  header: 'Статус',
-                  render: (b) => <Badge status={b.status} label={BOOKING_STATUS[b.status]} />,
+                  header: t('Статус'),
+                  render: (b) => <Badge status={b.status} label={t(BOOKING_STATUS[b.status])} />,
                 },
                 {
-                  header: 'Действия',
+                  header: t('Действия'),
                   render: (b) =>
                     b.status === 'BOOKED' ? (
                       <button
@@ -150,7 +154,7 @@ export function AdminBookingsPage() {
                         className="btn btn-danger-outline btn-sm"
                         onClick={() => setCancelFor(b)}
                       >
-                        Отменить
+                        {t('Отменить')}
                       </button>
                     ) : (
                       '-'
@@ -169,15 +173,12 @@ export function AdminBookingsPage() {
       </QueryState>
       {cancelFor && (
         <ConfirmModal
-          title="Отмена записи"
-          text={
-            'Отменить запись клиента ' +
-            (cancelFor.clientName ?? '') +
-            ' на «' +
-            cancelFor.workout.type.name +
-            '»?'
-          }
-          confirmLabel="Отменить запись"
+          title={t('Отмена записи')}
+          text={t('Отменить запись клиента {client} на «{workout}»?', {
+            client: cancelFor.clientName ?? '',
+            workout: cancelFor.workout.type.name,
+          })}
+          confirmLabel={t('Отменить запись')}
           danger
           busy={cancel.isPending}
           onConfirm={() => cancel.mutate(cancelFor)}
@@ -189,6 +190,7 @@ export function AdminBookingsPage() {
 }
 
 function ManualPaymentModal({ onClose, onDone }: { onClose: () => void; onDone: () => void }) {
+  const { t } = useI18n();
   const toast = useToast();
   const clients = useClientOptions();
   const [clientId, setClientId] = useState('');
@@ -207,25 +209,25 @@ function ManualPaymentModal({ onClose, onDone }: { onClose: () => void; onDone: 
         status,
       }),
     onSuccess: () => {
-      toast.success('Платёж зарегистрирован');
+      toast.success(t('Платёж зарегистрирован'));
       onDone();
     },
     onError: (e) => setError(errorText(e)),
   });
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    if (!clientId) return setError('Выберите клиента');
+    if (!clientId) return setError(t('Выберите клиента'));
     if (!amount.trim() || Number.isNaN(Number(amount)) || Number(amount) < 0)
-      return setError('Введите сумму не меньше 0');
+      return setError(t('Введите сумму не меньше 0'));
     setError(null);
     save.mutate();
   };
   return (
-    <Modal title="Регистрация платежа" onClose={onClose}>
+    <Modal title={t('Регистрация платежа')} onClose={onClose}>
       <form className="form" onSubmit={submit} noValidate>
-        <Field label="Клиент">
+        <Field label={t('Клиент')}>
           <select value={clientId} onChange={(e) => setClientId(e.target.value)}>
-            <option value="">Выберите...</option>
+            <option value="">{t('Выберите...')}</option>
             {(clients.data?.items ?? []).map((c) => (
               <option key={c.id} value={c.id}>
                 {c.fullName}
@@ -233,7 +235,7 @@ function ManualPaymentModal({ onClose, onDone }: { onClose: () => void; onDone: 
             ))}
           </select>
         </Field>
-        <Field label="Сумма, BYN">
+        <Field label={t('Сумма, BYN')}>
           <input
             type="number"
             min={0}
@@ -243,23 +245,23 @@ function ManualPaymentModal({ onClose, onDone }: { onClose: () => void; onDone: 
           />
         </Field>
         <div className="form-row">
-          <Field label="Способ">
+          <Field label={t('Способ')}>
             <select value={method} onChange={(e) => setMethod(e.target.value)}>
-              <option value="CASH">Наличные</option>
-              <option value="TRANSFER">Перевод</option>
+              <option value="CASH">{t('Наличные')}</option>
+              <option value="TRANSFER">{t('Перевод')}</option>
             </select>
           </Field>
-          <Field label="Назначение">
+          <Field label={t('Назначение')}>
             <select value={purpose} onChange={(e) => setPurpose(e.target.value)}>
-              <option value="PURCHASE">Покупка</option>
-              <option value="RENEWAL">Продление</option>
+              <option value="PURCHASE">{t('Покупка')}</option>
+              <option value="RENEWAL">{t('Продление')}</option>
             </select>
           </Field>
         </div>
-        <Field label="Статус">
+        <Field label={t('Статус')}>
           <select value={status} onChange={(e) => setStatus(e.target.value)}>
-            <option value="PAID">Оплачен</option>
-            <option value="PENDING">Ожидает оплаты</option>
+            <option value="PAID">{t('Оплачен')}</option>
+            <option value="PENDING">{t('Ожидает оплаты')}</option>
           </select>
         </Field>
         {error && (
@@ -269,10 +271,10 @@ function ManualPaymentModal({ onClose, onDone }: { onClose: () => void; onDone: 
         )}
         <div className="form-actions">
           <button type="button" className="btn btn-secondary" onClick={onClose}>
-            Отмена
+            {t('Отмена')}
           </button>
           <button type="submit" className="btn btn-primary" disabled={save.isPending}>
-            Зарегистрировать
+            {t('Зарегистрировать')}
           </button>
         </div>
       </form>
@@ -281,6 +283,7 @@ function ManualPaymentModal({ onClose, onDone }: { onClose: () => void; onDone: 
 }
 
 export function AdminPaymentsPage() {
+  const { t } = useI18n();
   const qc = useQueryClient();
   const toast = useToast();
   const [status, setStatus] = useState('');
@@ -307,7 +310,7 @@ export function AdminPaymentsPage() {
   const refund = useMutation({
     mutationFn: (p: Payment) => api.post('/payments/' + p.id + '/refund'),
     onSuccess: () => {
-      toast.success('Возврат выполнен');
+      toast.success(t('Возврат выполнен'));
       setRefundFor(null);
       refresh();
     },
@@ -319,16 +322,16 @@ export function AdminPaymentsPage() {
   return (
     <>
       <PageHeader
-        title="Платежи"
+        title={t('Платежи')}
         actions={
           <button type="button" className="btn btn-primary" onClick={() => setCreating(true)}>
-            Зарегистрировать платёж
+            {t('Зарегистрировать платёж')}
           </button>
         }
       />
       <section className="filters">
         <label>
-          <span className="field-label">Статус</span>
+          <span className="field-label">{t('Статус')}</span>
           <select
             value={status}
             onChange={(e) => {
@@ -336,16 +339,16 @@ export function AdminPaymentsPage() {
               setPage(1);
             }}
           >
-            <option value="">Все</option>
+            <option value="">{t('Все')}</option>
             {Object.entries(PAYMENT_STATUS).map(([k, v]) => (
               <option key={k} value={k}>
-                {v}
+                {t(v)}
               </option>
             ))}
           </select>
         </label>
         <label>
-          <span className="field-label">Способ</span>
+          <span className="field-label">{t('Способ')}</span>
           <select
             value={method}
             onChange={(e) => {
@@ -353,10 +356,10 @@ export function AdminPaymentsPage() {
               setPage(1);
             }}
           >
-            <option value="">Все</option>
+            <option value="">{t('Все')}</option>
             {Object.entries(PAYMENT_METHOD).map(([k, v]) => (
               <option key={k} value={k}>
-                {v}
+                {t(v)}
               </option>
             ))}
           </select>
@@ -365,7 +368,7 @@ export function AdminPaymentsPage() {
       <QueryState
         q={q}
         isEmpty={(d) => d.items.length === 0}
-        empty={<Empty title="Платежей не найдено" />}
+        empty={<Empty title={t('Платежей не найдено')} />}
       >
         {(d) => (
           <>
@@ -374,24 +377,24 @@ export function AdminPaymentsPage() {
               rowKey={(p) => p.id}
               columns={[
                 { header: '№', render: (p) => p.id },
-                { header: 'Дата', render: (p) => fmtDateTime(p.createdAt) },
+                { header: t('Дата'), render: (p) => fmtDateTime(p.createdAt) },
                 {
-                  header: 'Клиент',
+                  header: t('Клиент'),
                   render: (p) => (
                     <Link to={'/admin/clients/' + p.clientId}>
-                      {p.clientName ?? 'Клиент №' + p.clientId}
+                      {p.clientName ?? t('Клиент №{id}', { id: p.clientId })}
                     </Link>
                   ),
                 },
-                { header: 'Назначение', render: (p) => PAYMENT_PURPOSE[p.purpose] },
-                { header: 'Способ', render: (p) => PAYMENT_METHOD[p.method] },
-                { header: 'Сумма', className: 'num', render: (p) => fmtMoney(p.amount) },
+                { header: t('Назначение'), render: (p) => t(PAYMENT_PURPOSE[p.purpose]) },
+                { header: t('Способ'), render: (p) => t(PAYMENT_METHOD[p.method]) },
+                { header: t('Сумма'), className: 'num', render: (p) => fmtMoney(p.amount) },
                 {
-                  header: 'Статус',
-                  render: (p) => <Badge status={p.status} label={PAYMENT_STATUS[p.status]} />,
+                  header: t('Статус'),
+                  render: (p) => <Badge status={p.status} label={t(PAYMENT_STATUS[p.status])} />,
                 },
                 {
-                  header: 'Действия',
+                  header: t('Действия'),
                   render: (p) =>
                     p.status === 'PAID' ? (
                       <button
@@ -399,7 +402,7 @@ export function AdminPaymentsPage() {
                         className="btn btn-danger-outline btn-sm"
                         onClick={() => setRefundFor(p)}
                       >
-                        Возврат
+                        {t('Возврат')}
                       </button>
                     ) : (
                       '-'
@@ -427,17 +430,16 @@ export function AdminPaymentsPage() {
       )}
       {refundFor && (
         <ConfirmModal
-          title="Возврат платежа"
-          text={
-            'Вернуть платёж №' +
-            refundFor.id +
-            ' на ' +
-            fmtMoney(refundFor.amount) +
-            ' от ' +
-            fmtDate(refundFor.createdAt) +
-            '? Связанный абонемент будет отменён.'
-          }
-          confirmLabel="Выполнить возврат"
+          title={t('Возврат платежа')}
+          text={t(
+            'Вернуть платёж №{id} на {sum} от {date}? Связанный абонемент будет отменён.',
+            {
+              id: refundFor.id,
+              sum: fmtMoney(refundFor.amount),
+              date: fmtDate(refundFor.createdAt),
+            },
+          )}
+          confirmLabel={t('Выполнить возврат')}
           danger
           busy={refund.isPending}
           onConfirm={() => refund.mutate(refundFor)}

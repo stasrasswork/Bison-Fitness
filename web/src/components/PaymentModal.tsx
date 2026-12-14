@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Field, Modal } from './ui';
 import { errorText } from './States';
 import { fmtMoney } from '../api/format';
+import { useI18n } from '../i18n';
 
 interface Props {
   title: string;
@@ -12,6 +13,7 @@ interface Props {
 }
 
 export function PaymentModal({ title, description, amount, onPay, onClose }: Props) {
+  const { t } = useI18n();
   const [card, setCard] = useState('4242 4242 4242 4242');
   const [expiry, setExpiry] = useState('12/30');
   const [cvc, setCvc] = useState('123');
@@ -22,10 +24,10 @@ export function PaymentModal({ title, description, amount, onPay, onClose }: Pro
 
   const digits = card.replace(/\D/g, '');
   const errors = {
-    card: digits.length === 16 ? '' : 'Введите 16 цифр номера карты',
-    expiry: /^(0[1-9]|1[0-2])\/\d{2}$/.test(expiry) ? '' : 'Формат ММ/ГГ',
-    cvc: /^\d{3}$/.test(cvc) ? '' : 'Три цифры',
-    holder: holder.trim().length >= 3 ? '' : 'Укажите имя владельца',
+    card: digits.length === 16 ? '' : t('Введите 16 цифр номера карты'),
+    expiry: /^(0[1-9]|1[0-2])\/\d{2}$/.test(expiry) ? '' : t('Формат ММ/ГГ'),
+    cvc: /^\d{3}$/.test(cvc) ? '' : t('Три цифры'),
+    holder: holder.trim().length >= 3 ? '' : t('Укажите имя владельца'),
   };
   const valid = !errors.card && !errors.expiry && !errors.cvc && !errors.holder;
 
@@ -46,13 +48,14 @@ export function PaymentModal({ title, description, amount, onPay, onClose }: Pro
   return (
     <Modal title={title} onClose={onClose}>
       <p className="muted">{description}</p>
-      <p className="pay-amount">К оплате: {fmtMoney(amount)}</p>
+      <p className="pay-amount">{t('К оплате: {amount}', { amount: fmtMoney(amount) })}</p>
       <div className="notice">
-        Демо-режим. Данные карты проверяются только в браузере и на сервер не отправляются. Для
-        имитации выберите исход оплаты.
+        {t(
+          'Демо-режим. Данные карты проверяются только в браузере и на сервер не отправляются. Для имитации выберите исход оплаты.',
+        )}
       </div>
       <form className="form" onSubmit={(e) => e.preventDefault()} noValidate autoComplete="off">
-        <Field label="Номер карты" error={touched ? errors.card : ''}>
+        <Field label={t('Номер карты')} error={touched ? errors.card : ''}>
           <input
             inputMode="numeric"
             value={card}
@@ -62,12 +65,12 @@ export function PaymentModal({ title, description, amount, onPay, onClose }: Pro
           />
         </Field>
         <div className="form-row">
-          <Field label="Срок действия" error={touched ? errors.expiry : ''}>
+          <Field label={t('Срок действия')} error={touched ? errors.expiry : ''}>
             <input
               value={expiry}
               onChange={(e) => setExpiry(e.target.value)}
               maxLength={5}
-              placeholder="ММ/ГГ"
+              placeholder={t('ММ/ГГ')}
               autoComplete="off"
             />
           </Field>
@@ -81,7 +84,7 @@ export function PaymentModal({ title, description, amount, onPay, onClose }: Pro
             />
           </Field>
         </div>
-        <Field label="Владелец карты" error={touched ? errors.holder : ''}>
+        <Field label={t('Владелец карты')} error={touched ? errors.holder : ''}>
           <input value={holder} onChange={(e) => setHolder(e.target.value)} autoComplete="off" />
         </Field>
         {error && (
@@ -96,7 +99,7 @@ export function PaymentModal({ title, description, amount, onPay, onClose }: Pro
             disabled={busy !== null}
             onClick={() => pay('fail')}
           >
-            {busy === 'fail' ? 'Обработка...' : 'Имитировать отказ банка'}
+            {busy === 'fail' ? t('Обработка...') : t('Имитировать отказ банка')}
           </button>
           <button
             type="button"
@@ -104,7 +107,7 @@ export function PaymentModal({ title, description, amount, onPay, onClose }: Pro
             disabled={busy !== null}
             onClick={() => pay('success')}
           >
-            {busy === 'success' ? 'Обработка...' : 'Оплата успешна'}
+            {busy === 'success' ? t('Обработка...') : t('Оплата успешна')}
           </button>
         </div>
       </form>

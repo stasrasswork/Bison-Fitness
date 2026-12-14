@@ -4,26 +4,28 @@ import type { Membership, Room, Service, Trainer, User, WorkoutType } from '../a
 import { fmtDate, fmtMoney, ROLE_LABEL } from '../api/format';
 import { CrudPage, type CrudConfig } from '../components/CrudPage';
 import { visitsLabel } from './MembershipsCatalogPage';
+import { useI18n } from '../i18n';
 
 const str = (v: unknown) => (v === null || v === undefined ? '' : String(v));
 const orNull = (v: unknown) => (String(v ?? '').trim() === '' ? null : String(v).trim());
 
 export function RoomsPage() {
+  const { t } = useI18n();
   const cfg: CrudConfig<Room> = {
-    title: 'Залы',
-    singular: 'зал',
+    title: t('Залы'),
+    singular: t('зал'),
     endpoint: '/rooms',
     queryKey: 'rooms',
     canDelete: true,
     isActive: (r) => r.isActive,
     rowName: (r) => r.name,
     columns: [
-      { header: 'Название', render: (r) => r.name },
-      { header: 'Вместимость', className: 'num', render: (r) => r.capacity },
+      { header: t('Название'), render: (r) => r.name },
+      { header: t('Вместимость'), className: 'num', render: (r) => r.capacity },
     ],
     fields: [
-      { name: 'name', label: 'Название', type: 'text', required: true },
-      { name: 'capacity', label: 'Вместимость', type: 'number', required: true, min: 1 },
+      { name: 'name', label: t('Название'), type: 'text', required: true },
+      { name: 'capacity', label: t('Вместимость'), type: 'number', required: true, min: 1 },
     ],
     initial: (r) => ({ name: r?.name ?? '', capacity: str(r?.capacity) }),
     toBody: (v) => ({ name: String(v.name).trim(), capacity: Number(v.capacity) }),
@@ -32,21 +34,22 @@ export function RoomsPage() {
 }
 
 export function ServicesPage() {
+  const { t } = useI18n();
   const cfg: CrudConfig<Service> = {
-    title: 'Услуги',
-    singular: 'услуга',
+    title: t('Услуги'),
+    singular: t('услуга'),
     endpoint: '/services',
     queryKey: 'services',
     canDelete: true,
     isActive: (r) => r.isActive,
     rowName: (r) => r.name,
     columns: [
-      { header: 'Название', render: (r) => r.name },
-      { header: 'Описание', className: 'wrap', render: (r) => r.description ?? '-' },
+      { header: t('Название'), render: (r) => r.name },
+      { header: t('Описание'), className: 'wrap', render: (r) => r.description ?? '-' },
     ],
     fields: [
-      { name: 'name', label: 'Название', type: 'text', required: true },
-      { name: 'description', label: 'Описание', type: 'textarea' },
+      { name: 'name', label: t('Название'), type: 'text', required: true },
+      { name: 'description', label: t('Описание'), type: 'textarea' },
     ],
     initial: (r) => ({ name: r?.name ?? '', description: r?.description ?? '' }),
     toBody: (v) => ({ name: String(v.name).trim(), description: orNull(v.description) }),
@@ -55,30 +58,34 @@ export function ServicesPage() {
 }
 
 export function WorkoutTypesPage() {
+  const { t } = useI18n();
   const services = useQuery({
     queryKey: ['services', 'all'],
     queryFn: () => api.get<Service[]>('/services', { all: 'true' }),
   });
   const options = (services.data ?? []).map((s) => ({ value: String(s.id), label: s.name }));
   const cfg: CrudConfig<WorkoutType> = {
-    title: 'Типы тренировок',
-    singular: 'тип тренировки',
+    title: t('Типы тренировок'),
+    singular: t('тип тренировки'),
     endpoint: '/workout-types',
     queryKey: 'workout-types',
     canDelete: true,
     rowName: (r) => r.name,
     extraKey: options.length,
     columns: [
-      { header: 'Название', render: (r) => r.name },
-      { header: 'Услуга', render: (r) => r.serviceName },
-      { header: 'Формат', render: (r) => (r.isPersonal ? 'Персональная' : 'Групповая') },
-      { header: 'Описание', className: 'wrap', render: (r) => r.description ?? '-' },
+      { header: t('Название'), render: (r) => r.name },
+      { header: t('Услуга'), render: (r) => r.serviceName },
+      {
+        header: t('Формат'),
+        render: (r) => (r.isPersonal ? t('Персональная') : t('Групповая')),
+      },
+      { header: t('Описание'), className: 'wrap', render: (r) => r.description ?? '-' },
     ],
     fields: [
-      { name: 'name', label: 'Название', type: 'text', required: true },
-      { name: 'serviceId', label: 'Услуга', type: 'select', required: true, options },
-      { name: 'description', label: 'Описание', type: 'textarea' },
-      { name: 'isPersonal', label: 'Персональная тренировка', type: 'checkbox' },
+      { name: 'name', label: t('Название'), type: 'text', required: true },
+      { name: 'serviceId', label: t('Услуга'), type: 'select', required: true, options },
+      { name: 'description', label: t('Описание'), type: 'textarea' },
+      { name: 'isPersonal', label: t('Персональная тренировка'), type: 'checkbox' },
     ],
     initial: (r) => ({
       name: r?.name ?? '',
@@ -97,34 +104,35 @@ export function WorkoutTypesPage() {
 }
 
 export function TrainersPage() {
+  const { t } = useI18n();
   const cfg: CrudConfig<Trainer> = {
-    title: 'Тренеры',
-    singular: 'тренер',
+    title: t('Тренеры'),
+    singular: t('тренер'),
     endpoint: '/trainers',
     queryKey: 'trainers',
     canDelete: true,
     isActive: (r) => r.isActive,
     rowName: (r) => r.fullName,
     columns: [
-      { header: 'ФИО', render: (r) => r.fullName },
-      { header: 'E-mail', render: (r) => r.email ?? '-' },
-      { header: 'Телефон', render: (r) => r.phone ?? '-' },
-      { header: 'Специализация', className: 'wrap', render: (r) => r.specialization },
+      { header: t('ФИО'), render: (r) => r.fullName },
+      { header: t('E-mail'), render: (r) => r.email ?? '-' },
+      { header: t('Телефон'), render: (r) => r.phone ?? '-' },
+      { header: t('Специализация'), className: 'wrap', render: (r) => r.specialization },
     ],
     fields: [
-      { name: 'fullName', label: 'ФИО', type: 'text', required: true, minLength: 3 },
-      { name: 'email', label: 'E-mail', type: 'email', required: true, on: 'create' },
+      { name: 'fullName', label: t('ФИО'), type: 'text', required: true, minLength: 3 },
+      { name: 'email', label: t('E-mail'), type: 'email', required: true, on: 'create' },
       {
         name: 'password',
-        label: 'Пароль',
+        label: t('Пароль'),
         type: 'password',
         required: true,
         on: 'create',
-        hint: 'Не менее 8 символов, буква и цифра',
+        hint: t('Не менее 8 символов, буква и цифра'),
       },
-      { name: 'phone', label: 'Телефон', type: 'text' },
-      { name: 'specialization', label: 'Специализация', type: 'text', required: true },
-      { name: 'bio', label: 'О тренере', type: 'textarea' },
+      { name: 'phone', label: t('Телефон'), type: 'text' },
+      { name: 'specialization', label: t('Специализация'), type: 'text', required: true },
+      { name: 'bio', label: t('О тренере'), type: 'textarea' },
     ],
     initial: (r) => ({
       fullName: r?.fullName ?? '',
@@ -155,15 +163,16 @@ export function TrainersPage() {
 }
 
 export function MembershipsAdminPage() {
+  const { t } = useI18n();
   const services = useQuery({
     queryKey: ['services', 'all'],
     queryFn: () => api.get<Service[]>('/services', { all: 'true' }),
   });
   const options = (services.data ?? []).map((s) => ({ value: String(s.id), label: s.name }));
   const cfg: CrudConfig<Membership> = {
-    title: 'Абонементы',
-    subtitle: 'Типы абонементов и состав услуг.',
-    singular: 'абонемент',
+    title: t('Абонементы'),
+    subtitle: t('Типы абонементов и состав услуг.'),
+    singular: t('абонемент'),
     endpoint: '/memberships',
     queryKey: 'memberships',
     canDelete: true,
@@ -171,35 +180,41 @@ export function MembershipsAdminPage() {
     rowName: (r) => r.name,
     extraKey: options.length,
     columns: [
-      { header: 'Название', render: (r) => r.name },
-      { header: 'Цена', className: 'num', render: (r) => fmtMoney(r.price) },
-      { header: 'Срок, дней', className: 'num', render: (r) => r.durationDays },
-      { header: 'Посещения', render: (r) => visitsLabel(r) },
+      { header: t('Название'), render: (r) => r.name },
+      { header: t('Цена'), className: 'num', render: (r) => fmtMoney(r.price) },
+      { header: t('Срок, дней'), className: 'num', render: (r) => r.durationDays },
+      { header: t('Посещения'), render: (r) => visitsLabel(r) },
       {
-        header: 'Услуги',
+        header: t('Услуги'),
         className: 'wrap',
         render: (r) => r.services.map((s) => s.name).join(', '),
       },
     ],
     fields: [
-      { name: 'name', label: 'Название', type: 'text', required: true },
-      { name: 'description', label: 'Описание', type: 'textarea' },
-      { name: 'price', label: 'Цена, BYN', type: 'number', required: true, min: 0 },
+      { name: 'name', label: t('Название'), type: 'text', required: true },
+      { name: 'description', label: t('Описание'), type: 'textarea' },
+      { name: 'price', label: t('Цена, BYN'), type: 'number', required: true, min: 0 },
       {
         name: 'durationDays',
-        label: 'Срок действия, дней',
+        label: t('Срок действия, дней'),
         type: 'number',
         required: true,
         min: 1,
       },
       {
         name: 'visitsTotal',
-        label: 'Число посещений',
+        label: t('Число посещений'),
         type: 'number',
         min: 1,
-        hint: 'Оставьте пустым для безлимитного абонемента',
+        hint: t('Оставьте пустым для безлимитного абонемента'),
       },
-      { name: 'serviceIds', label: 'Состав услуг *', type: 'multi', required: true, options },
+      {
+        name: 'serviceIds',
+        label: t('Состав услуг *'),
+        type: 'multi',
+        required: true,
+        options,
+      },
     ],
     initial: (r) => ({
       name: r?.name ?? '',
@@ -222,10 +237,11 @@ export function MembershipsAdminPage() {
 }
 
 export function UsersPage() {
+  const { t } = useI18n();
   const cfg: CrudConfig<User> = {
-    title: 'Пользователи',
-    subtitle: 'Учётные записи всех ролей. Тренеров создавайте в разделе «Тренеры».',
-    singular: 'пользователь',
+    title: t('Пользователи'),
+    subtitle: t('Учётные записи всех ролей. Тренеров создавайте в разделе «Тренеры».'),
+    singular: t('пользователь'),
     endpoint: '/users',
     queryKey: 'users',
     canDelete: false,
@@ -233,34 +249,34 @@ export function UsersPage() {
     searchable: true,
     isActive: (r) => r.isActive,
     rowName: (r) => r.fullName,
-    roleFilter: Object.entries(ROLE_LABEL).map(([value, label]) => ({ value, label })),
+    roleFilter: Object.entries(ROLE_LABEL).map(([value, label]) => ({ value, label: t(label) })),
     columns: [
-      { header: 'ФИО', render: (r) => r.fullName },
-      { header: 'E-mail', render: (r) => r.email },
-      { header: 'Роль', render: (r) => ROLE_LABEL[r.role] },
-      { header: 'Создан', render: (r) => fmtDate(r.createdAt) },
+      { header: t('ФИО'), render: (r) => r.fullName },
+      { header: t('E-mail'), render: (r) => r.email },
+      { header: t('Роль'), render: (r) => t(ROLE_LABEL[r.role]) },
+      { header: t('Создан'), render: (r) => fmtDate(r.createdAt) },
     ],
     fields: [
-      { name: 'fullName', label: 'ФИО', type: 'text', required: true, minLength: 3 },
-      { name: 'email', label: 'E-mail', type: 'email', required: true, on: 'create' },
+      { name: 'fullName', label: t('ФИО'), type: 'text', required: true, minLength: 3 },
+      { name: 'email', label: t('E-mail'), type: 'email', required: true, on: 'create' },
       {
         name: 'password',
-        label: 'Пароль',
+        label: t('Пароль'),
         type: 'password',
         required: true,
         on: 'create',
-        hint: 'Не менее 8 символов, буква и цифра',
+        hint: t('Не менее 8 символов, буква и цифра'),
       },
-      { name: 'phone', label: 'Телефон', type: 'text' },
+      { name: 'phone', label: t('Телефон'), type: 'text' },
       {
         name: 'role',
-        label: 'Роль',
+        label: t('Роль'),
         type: 'select',
         required: true,
         options: [
-          { value: 'CLIENT', label: ROLE_LABEL.CLIENT },
-          { value: 'ADMIN', label: ROLE_LABEL.ADMIN },
-          { value: 'MANAGER', label: ROLE_LABEL.MANAGER },
+          { value: 'CLIENT', label: t(ROLE_LABEL.CLIENT) },
+          { value: 'ADMIN', label: t(ROLE_LABEL.ADMIN) },
+          { value: 'MANAGER', label: t(ROLE_LABEL.MANAGER) },
         ],
       },
     ],

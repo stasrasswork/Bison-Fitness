@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, type ReactNode } from 'react';
+import { useI18n } from '../i18n';
 
 export function PageHeader({
   title,
@@ -9,11 +10,12 @@ export function PageHeader({
   subtitle?: ReactNode;
   actions?: ReactNode;
 }) {
+  const { t } = useI18n();
   return (
     <div className="page-header">
       <div>
-        <h1>{title}</h1>
-        {subtitle && <p className="muted">{subtitle}</p>}
+        <h1>{t(title)}</h1>
+        {subtitle && <p className="muted">{typeof subtitle === 'string' ? t(subtitle) : subtitle}</p>}
       </div>
       {actions && <div className="page-actions">{actions}</div>}
     </div>
@@ -45,11 +47,12 @@ export function Badge({
   label: string;
   tone?: 'ok' | 'warn' | 'bad' | 'info' | 'neutral';
 }) {
+  const { t } = useI18n();
   return (
     <span
       className={'badge badge-' + (tone ?? (status ? BADGE_TONE[status] : undefined) ?? 'neutral')}
     >
-      {label}
+      {t(label)}
     </span>
   );
 }
@@ -63,6 +66,7 @@ export function Modal({
   onClose: () => void;
   children: ReactNode;
 }) {
+  const { t } = useI18n();
   const ref = useRef<HTMLDivElement>(null);
   const titleId = useId();
   useEffect(() => {
@@ -90,8 +94,13 @@ export function Modal({
         ref={ref}
       >
         <div className="modal-head">
-          <h2 id={titleId}>{title}</h2>
-          <button type="button" className="icon-btn" aria-label="Закрыть окно" onClick={onClose}>
+          <h2 id={titleId}>{t(title)}</h2>
+          <button
+            type="button"
+            className="icon-btn"
+            aria-label={t('Закрыть окно')}
+            onClick={onClose}
+          >
             ×
           </button>
         </div>
@@ -112,14 +121,15 @@ export function Field({
   hint?: string;
   children: ReactNode;
 }) {
+  const { t } = useI18n();
   return (
     <label className="field">
-      <span className="field-label">{label}</span>
+      <span className="field-label">{t(label)}</span>
       {children}
-      {hint && !error && <span className="field-hint">{hint}</span>}
+      {hint && !error && <span className="field-hint">{t(hint)}</span>}
       {error && (
         <span className="field-error" role="alert">
-          {error}
+          {t(error)}
         </span>
       )}
     </label>
@@ -137,8 +147,9 @@ export function Pagination({
   total: number;
   onPage: (p: number) => void;
 }) {
+  const { t } = useI18n();
   const pages = Math.max(1, Math.ceil(total / pageSize));
-  if (pages <= 1) return <p className="muted small">Всего: {total}</p>;
+  if (pages <= 1) return <p className="muted small">{t('Всего: {total}', { total })}</p>;
   return (
     <div className="pagination">
       <button
@@ -147,26 +158,30 @@ export function Pagination({
         disabled={page <= 1}
         onClick={() => onPage(page - 1)}
       >
-        Назад
+        {t('Назад')}
       </button>
-      <span>
-        Страница {page} из {pages} (всего {total})
-      </span>
+      <span>{t('Страница {page} из {pages} (всего {total})', { page, pages, total })}</span>
       <button
         type="button"
         className="btn btn-secondary btn-sm"
         disabled={page >= pages}
         onClick={() => onPage(page + 1)}
       >
-        Вперёд
+        {t('Вперёд')}
       </button>
     </div>
   );
 }
 
 export function TableWrap({ children }: { children: ReactNode }) {
+  const { t } = useI18n();
   return (
-    <div className="table-wrap" tabIndex={0} role="region" aria-label="Таблица с прокруткой">
+    <div
+      className="table-wrap"
+      tabIndex={0}
+      role="region"
+      aria-label={t('Таблица с прокруткой')}
+    >
       {children}
     </div>
   );
@@ -189,12 +204,13 @@ export function ConfirmModal({
   onConfirm: () => void;
   onClose: () => void;
 }) {
+  const { t } = useI18n();
   return (
     <Modal title={title} onClose={onClose}>
-      <p>{text}</p>
+      <p>{typeof text === 'string' ? t(text) : text}</p>
       <div className="form-actions">
         <button type="button" className="btn btn-secondary" onClick={onClose}>
-          Отмена
+          {t('Отмена')}
         </button>
         <button
           type="button"
@@ -202,9 +218,39 @@ export function ConfirmModal({
           onClick={onConfirm}
           disabled={busy}
         >
-          {confirmLabel}
+          {t(confirmLabel)}
         </button>
       </div>
     </Modal>
+  );
+}
+
+/** Выпадающий фильтр «все / конкретный элемент» для панелей фильтров. */
+export function FilterSelect({
+  label,
+  allLabel,
+  value,
+  onChange,
+  options,
+}: {
+  label: string;
+  allLabel: string;
+  value: string;
+  onChange: (v: string) => void;
+  options: { id: number | string; name: string }[];
+}) {
+  const { t } = useI18n();
+  return (
+    <label>
+      <span className="field-label">{t(label)}</span>
+      <select value={value} onChange={(e) => onChange(e.target.value)}>
+        <option value="">{t(allLabel)}</option>
+        {options.map((o) => (
+          <option key={o.id} value={o.id}>
+            {o.name}
+          </option>
+        ))}
+      </select>
+    </label>
   );
 }

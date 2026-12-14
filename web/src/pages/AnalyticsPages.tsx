@@ -23,6 +23,7 @@ import {
   StatTile,
   type HeatCell,
 } from '../components/charts';
+import { t, useI18n } from '../i18n';
 
 type Range = { from: string; to: string };
 
@@ -47,6 +48,7 @@ function Toolbar({
   extra?: ReactNode;
   noRange?: boolean;
 }) {
+  const { t } = useI18n();
   const toast = useToast();
   const [busy, setBusy] = useState(false);
   const doExport = async () => {
@@ -54,7 +56,7 @@ function Toolbar({
     setBusy(true);
     try {
       await downloadFile(exportPath, exportQuery, exportName ?? 'export.csv');
-      toast.success('Файл CSV сохранён');
+      toast.success(t('Файл CSV сохранён'));
     } catch (e) {
       toast.error(errorText(e));
     } finally {
@@ -62,11 +64,11 @@ function Toolbar({
     }
   };
   return (
-    <section className="filters" aria-label="Параметры отчёта">
+    <section className="filters" aria-label={t('Параметры отчёта')}>
       {!noRange && range && onRange && (
         <>
           <label>
-            <span className="field-label">С даты</span>
+            <span className="field-label">{t('С даты')}</span>
             <input
               type="date"
               value={range.from}
@@ -75,7 +77,7 @@ function Toolbar({
             />
           </label>
           <label>
-            <span className="field-label">По дату</span>
+            <span className="field-label">{t('По дату')}</span>
             <input
               type="date"
               value={range.to}
@@ -88,7 +90,7 @@ function Toolbar({
       {extra}
       {exportPath && (
         <button type="button" className="btn btn-secondary" disabled={busy} onClick={doExport}>
-          {busy ? 'Формируем файл...' : 'Скачать CSV'}
+          {busy ? t('Формируем файл...') : t('Скачать CSV')}
         </button>
       )}
     </section>
@@ -108,13 +110,14 @@ const GROUPS = [
 ];
 
 function GroupSelect({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const { t } = useI18n();
   return (
     <label>
-      <span className="field-label">Группировка</span>
+      <span className="field-label">{t('Группировка')}</span>
       <select value={value} onChange={(e) => onChange(e.target.value)}>
         {GROUPS.map((g) => (
           <option key={g.v} value={g.v}>
-            {g.l}
+            {t(g.l)}
           </option>
         ))}
       </select>
@@ -142,6 +145,7 @@ interface Summary {
 }
 
 export function SummaryPage() {
+  const { t } = useI18n();
   const [range, setRange] = useRange();
   const q = useQuery({
     queryKey: ['analytics', 'summary', range],
@@ -149,39 +153,45 @@ export function SummaryPage() {
   });
   return (
     <>
-      <PageHeader title="Сводка" subtitle="Ключевые показатели клуба за выбранный период." />
+      <PageHeader
+        title={t('Сводка')}
+        subtitle={t('Ключевые показатели клуба за выбранный период.')}
+      />
       <Toolbar range={range} onRange={setRange} />
       <QueryState q={q}>
         {({ kpi }) => (
           <div className="stat-grid">
             <StatTile
-              label="Активные клиенты"
+              label={t('Активные клиенты')}
               value={fmtNumber(kpi.activeClients)}
-              hint={'новых за период: ' + kpi.newClients}
+              hint={t('новых за период: {n}', { n: kpi.newClients })}
             />
             <StatTile
-              label="Выручка"
+              label={t('Выручка')}
               value={fmtMoney(kpi.revenue)}
-              hint={'продаж: ' + kpi.salesCount}
+              hint={t('продаж: {n}', { n: kpi.salesCount })}
             />
             <StatTile
-              label="Записей на занятия"
+              label={t('Записей на занятия')}
               value={fmtNumber(kpi.bookingsCount)}
-              hint={'предстоящих занятий: ' + kpi.upcomingWorkouts}
+              hint={t('предстоящих занятий: {n}', { n: kpi.upcomingWorkouts })}
             />
             <StatTile
-              label="Посещаемость"
+              label={t('Посещаемость')}
               value={fmtNumber(kpi.attendanceRatePct, 1) + '%'}
-              hint={'пришли ' + kpi.attendedCount + ', не пришли ' + kpi.missedCount}
+              hint={t('пришли {a}, не пришли {m}', {
+                a: kpi.attendedCount,
+                m: kpi.missedCount,
+              })}
             />
             <StatTile
-              label="Средняя загрузка залов"
+              label={t('Средняя загрузка залов')}
               value={fmtNumber(kpi.avgHallLoadPct, 1) + '%'}
             />
             <StatTile
-              label="Клиенты в оттоке"
+              label={t('Клиенты в оттоке')}
               value={fmtNumber(kpi.churnedCount)}
-              hint={'доля оттока ' + fmtNumber(kpi.churnRatePct, 1) + '%'}
+              hint={t('доля оттока {p}%', { p: fmtNumber(kpi.churnRatePct, 1) })}
             />
           </div>
         )}
@@ -203,6 +213,7 @@ interface HallLoad {
 }
 
 export function HallLoadPage() {
+  const { t } = useI18n();
   const [range, setRange] = useRange();
   const q = useQuery({
     queryKey: ['analytics', 'hall', range],
@@ -211,8 +222,8 @@ export function HallLoadPage() {
   return (
     <>
       <PageHeader
-        title="Загрузка залов"
-        subtitle="Доля занятых мест от вместимости занятий по дням недели и часам."
+        title={t('Загрузка залов')}
+        subtitle={t('Доля занятых мест от вместимости занятий по дням недели и часам.')}
       />
       <Toolbar
         range={range}
@@ -224,24 +235,24 @@ export function HallLoadPage() {
       <QueryState
         q={q}
         isEmpty={(d) => d.heatmap.length === 0}
-        empty={<Empty title="Нет занятий в выбранном периоде" />}
+        empty={<Empty title={t('Нет занятий в выбранном периоде')} />}
       >
         {(d) => (
           <>
             <ChartFrame
-              title="Тепловая карта: день недели и час"
-              description="Чем темнее ячейка, тем выше загрузка. Наведите курсор для подробностей."
+              title={t('Тепловая карта: день недели и час')}
+              description={t('Чем темнее ячейка, тем выше загрузка. Наведите курсор для подробностей.')}
               table={
                 <DataTable
                   rows={d.heatmap}
                   rowKey={(c) => c.weekday + ':' + c.hour}
                   columns={[
-                    { header: 'День', render: (c) => WEEKDAYS_SHORT[c.weekday - 1] },
-                    { header: 'Час', className: 'num', render: (c) => c.hour + ':00' },
-                    { header: 'Занято мест', className: 'num', render: (c) => c.bookedSeats },
-                    { header: 'Вместимость', className: 'num', render: (c) => c.totalCapacity },
+                    { header: t('День'), render: (c) => t(WEEKDAYS_SHORT[c.weekday - 1]) },
+                    { header: t('Час'), className: 'num', render: (c) => c.hour + ':00' },
+                    { header: t('Занято мест'), className: 'num', render: (c) => c.bookedSeats },
+                    { header: t('Вместимость'), className: 'num', render: (c) => c.totalCapacity },
                     {
-                      header: 'Загрузка',
+                      header: t('Загрузка'),
                       className: 'num',
                       render: (c) => fmtNumber(c.loadPct, 1) + '%',
                     },
@@ -252,18 +263,18 @@ export function HallLoadPage() {
               <Heatmap cells={d.heatmap} />
             </ChartFrame>
             <ChartFrame
-              title="Загрузка по залам"
+              title={t('Загрузка по залам')}
               table={
                 <DataTable
                   rows={d.rooms}
                   rowKey={(r) => r.roomId}
                   columns={[
-                    { header: 'Зал', render: (r) => r.roomName },
-                    { header: 'Занятий', className: 'num', render: (r) => r.workoutsCount },
-                    { header: 'Занято мест', className: 'num', render: (r) => r.bookedSeats },
-                    { header: 'Вместимость', className: 'num', render: (r) => r.totalCapacity },
+                    { header: t('Зал'), render: (r) => r.roomName },
+                    { header: t('Занятий'), className: 'num', render: (r) => r.workoutsCount },
+                    { header: t('Занято мест'), className: 'num', render: (r) => r.bookedSeats },
+                    { header: t('Вместимость'), className: 'num', render: (r) => r.totalCapacity },
                     {
-                      header: 'Загрузка',
+                      header: t('Загрузка'),
                       className: 'num',
                       render: (r) => fmtNumber(r.loadPct, 1) + '%',
                     },
@@ -299,12 +310,16 @@ interface TrainerLoad {
 }
 const TRAINER_METRICS = {
   workoutsCount: { label: 'Число занятий', fmt: (n: number) => fmtNumber(n) },
-  hours: { label: 'Часы занятий', fmt: (n: number) => fmtNumber(n, 1) + ' ч' },
-  avgFillPct: { label: 'Средняя заполняемость', fmt: (n: number) => fmtNumber(n, 1) + '%' },
+  hours: { label: 'Часы занятий', fmt: (n: number) => t('{n} ч', { n: fmtNumber(n, 1) }) },
+  avgFillPct: {
+    label: 'Средняя заполняемость',
+    fmt: (n: number) => fmtNumber(n, 1) + '%',
+  },
   uniqueClients: { label: 'Уникальные клиенты', fmt: (n: number) => fmtNumber(n) },
 } as const;
 
 export function TrainerLoadPage() {
+  const { t } = useI18n();
   const [range, setRange] = useRange();
   const [metric, setMetric] = useState<keyof typeof TRAINER_METRICS>('workoutsCount');
   const q = useQuery({
@@ -316,8 +331,10 @@ export function TrainerLoadPage() {
   return (
     <>
       <PageHeader
-        title="Загрузка тренеров"
-        subtitle="Сравнение тренеров по числу занятий, часам, заполняемости и числу клиентов."
+        title={t('Загрузка тренеров')}
+        subtitle={t(
+          'Сравнение тренеров по числу занятий, часам, заполняемости и числу клиентов.',
+        )}
       />
       <Toolbar
         range={range}
@@ -327,14 +344,14 @@ export function TrainerLoadPage() {
         exportName="trainer-load.csv"
         extra={
           <label>
-            <span className="field-label">Показатель</span>
+            <span className="field-label">{t('Показатель')}</span>
             <select
               value={metric}
               onChange={(e) => setMetric(e.target.value as keyof typeof TRAINER_METRICS)}
             >
               {Object.entries(TRAINER_METRICS).map(([k, v]) => (
                 <option key={k} value={k}>
-                  {v.label}
+                  {t(v.label)}
                 </option>
               ))}
             </select>
@@ -344,25 +361,25 @@ export function TrainerLoadPage() {
       <QueryState
         q={q}
         isEmpty={(d) => d.items.length === 0}
-        empty={<Empty title="Нет занятий в выбранном периоде" />}
+        empty={<Empty title={t('Нет занятий в выбранном периоде')} />}
       >
         {(d) => (
           <ChartFrame
-            title={m.label + ' по тренерам'}
+            title={t('{metric} по тренерам', { metric: t(m.label) })}
             table={
               <DataTable
                 rows={d.items}
                 rowKey={(r) => r.trainerId}
                 columns={[
-                  { header: 'Тренер', render: (r) => r.fullName },
-                  { header: 'Занятий', className: 'num', render: (r) => r.workoutsCount },
-                  { header: 'Часов', className: 'num', render: (r) => fmtNumber(r.hours, 1) },
+                  { header: t('Тренер'), render: (r) => r.fullName },
+                  { header: t('Занятий'), className: 'num', render: (r) => r.workoutsCount },
+                  { header: t('Часов'), className: 'num', render: (r) => fmtNumber(r.hours, 1) },
                   {
-                    header: 'Заполняемость',
+                    header: t('Заполняемость'),
                     className: 'num',
                     render: (r) => fmtNumber(r.avgFillPct, 1) + '%',
                   },
-                  { header: 'Клиентов', className: 'num', render: (r) => r.uniqueClients },
+                  { header: t('Клиентов'), className: 'num', render: (r) => r.uniqueClients },
                 ]}
               />
             }
@@ -377,12 +394,13 @@ export function TrainerLoadPage() {
                   <>
                     <strong>{r.fullName}</strong>
                     <br />
-                    Занятий: {r.workoutsCount}
+                    {t('Занятий: {n}', { n: r.workoutsCount })}
                     <br />
-                    Часов: {fmtNumber(r.hours, 1)}
+                    {t('Часов: {n}', { n: fmtNumber(r.hours, 1) })}
                     <br />
-                    Заполняемость: {fmtNumber(r.avgFillPct, 1)}%<br />
-                    Клиентов: {r.uniqueClients}
+                    {t('Заполняемость: {p}%', { p: fmtNumber(r.avgFillPct, 1) })}
+                    <br />
+                    {t('Клиентов: {n}', { n: r.uniqueClients })}
                   </>
                 ),
               }))}
@@ -422,6 +440,7 @@ interface Churn {
 }
 
 export function ChurnPage() {
+  const { t } = useI18n();
   const [asOf, setAsOf] = useState(todayIso());
   const [months, setMonths] = useState('6');
   const q = useQuery({
@@ -432,8 +451,8 @@ export function ChurnPage() {
   return (
     <>
       <PageHeader
-        title="Отток клиентов"
-        subtitle="Клиенты, которые перестали ходить в клуб или не продлили абонемент."
+        title={t('Отток клиентов')}
+        subtitle={t('Клиенты, которые перестали ходить в клуб или не продлили абонемент.')}
       />
       <Toolbar
         noRange
@@ -443,7 +462,7 @@ export function ChurnPage() {
         extra={
           <>
             <label>
-              <span className="field-label">На дату</span>
+              <span className="field-label">{t('На дату')}</span>
               <input
                 type="date"
                 value={asOf}
@@ -451,7 +470,7 @@ export function ChurnPage() {
               />
             </label>
             <label>
-              <span className="field-label">Месяцев в динамике</span>
+              <span className="field-label">{t('Месяцев в динамике')}</span>
               <select value={months} onChange={(e) => setMonths(e.target.value)}>
                 {[3, 6, 12].map((n) => (
                   <option key={n} value={n}>
@@ -468,30 +487,33 @@ export function ChurnPage() {
           <>
             <div className="stat-grid">
               <StatTile
-                label="Доля оттока"
+                label={t('Доля оттока')}
                 value={fmtNumber(d.churnRatePct, 1) + '%'}
-                hint={d.churnedCount + ' из ' + d.totalClients + ' клиентов'}
+                hint={t('{a} из {b} клиентов', { a: d.churnedCount, b: d.totalClients })}
               />
-              <StatTile label="Клиентов в оттоке" value={fmtNumber(d.churnedCount)} />
-              <StatTile label="Порог: нет посещений" value={d.thresholds.noVisitDays + ' дн.'} />
+              <StatTile label={t('Клиентов в оттоке')} value={fmtNumber(d.churnedCount)} />
               <StatTile
-                label="Порог: после окончания абонемента"
-                value={d.thresholds.afterExpiryDays + ' дн.'}
+                label={t('Порог: нет посещений')}
+                value={t('{n} дн.', { n: d.thresholds.noVisitDays })}
+              />
+              <StatTile
+                label={t('Порог: после окончания абонемента')}
+                value={t('{n} дн.', { n: d.thresholds.afterExpiryDays })}
               />
             </div>
             <ChartFrame
-              title="Динамика доли оттока по месяцам"
-              description="Доля клиентов в оттоке на последний день месяца."
+              title={t('Динамика доли оттока по месяцам')}
+              description={t('Доля клиентов в оттоке на последний день месяца.')}
               table={
                 <DataTable
                   rows={d.byMonth}
                   rowKey={(r) => r.month}
                   columns={[
-                    { header: 'Месяц', render: (r) => r.month },
-                    { header: 'В оттоке', className: 'num', render: (r) => r.churned },
-                    { header: 'Всего клиентов', className: 'num', render: (r) => r.total },
+                    { header: t('Месяц'), render: (r) => r.month },
+                    { header: t('В оттоке'), className: 'num', render: (r) => r.churned },
+                    { header: t('Всего клиентов'), className: 'num', render: (r) => r.total },
                     {
-                      header: 'Доля оттока',
+                      header: t('Доля оттока'),
                       className: 'num',
                       render: (r) => fmtNumber(r.ratePct, 1) + '%',
                     },
@@ -500,41 +522,45 @@ export function ChurnPage() {
               }
             >
               <LineChart
-                name="Доля оттока"
+                name={t('Доля оттока')}
                 categories={d.byMonth.map((r) => fmtPeriod(r.month))}
                 values={d.byMonth.map((r) => r.ratePct)}
               />
             </ChartFrame>
-            <h2>Клиенты в оттоке</h2>
+            <h2>{t('Клиенты в оттоке')}</h2>
             {d.items.length === 0 ? (
-              <Empty title="Клиентов в оттоке нет" />
+              <Empty title={t('Клиентов в оттоке нет')} />
             ) : (
               <DataTable
                 rows={d.items}
                 rowKey={(r) => r.clientId}
                 columns={[
-                  { header: 'Клиент', render: (r) => r.fullName },
-                  { header: 'Контакты', render: (r) => r.email + (r.phone ? ', ' + r.phone : '') },
+                  { header: t('Клиент'), render: (r) => r.fullName },
+                  { header: t('Контакты'), render: (r) => r.email + (r.phone ? ', ' + r.phone : '') },
                   {
-                    header: 'Последнее посещение',
-                    render: (r) => (r.lastVisitAt ? fmtDate(r.lastVisitAt) : 'не было'),
+                    header: t('Последнее посещение'),
+                    render: (r) => (r.lastVisitAt ? fmtDate(r.lastVisitAt) : t('не было')),
                   },
                   {
-                    header: 'Дней без посещений',
+                    header: t('Дней без посещений'),
                     className: 'num',
                     render: (r) => r.daysSinceVisit ?? '-',
                   },
                   {
-                    header: 'Последний абонемент',
+                    header: t('Последний абонемент'),
                     render: (r) =>
-                      (r.lastMembershipName ?? '-') +
-                      (r.lastMembershipEnd ? ' до ' + fmtDate(r.lastMembershipEnd) : ''),
+                      r.lastMembershipEnd
+                        ? t('{name} до {date}', {
+                            name: r.lastMembershipName ?? '-',
+                            date: fmtDate(r.lastMembershipEnd),
+                          })
+                        : (r.lastMembershipName ?? '-'),
                   },
-                  { header: 'Оплачено', className: 'num', render: (r) => fmtMoney(r.totalPaid) },
+                  { header: t('Оплачено'), className: 'num', render: (r) => fmtMoney(r.totalPaid) },
                   {
-                    header: 'Причина',
+                    header: t('Причина'),
                     className: 'wrap',
-                    render: (r) => REASON[r.reason] ?? r.reason,
+                    render: (r) => t(REASON[r.reason] ?? r.reason),
                   },
                 ]}
               />
@@ -559,6 +585,7 @@ interface Sales {
 }
 
 export function SalesPage() {
+  const { t } = useI18n();
   const [range, setRange] = useRange();
   const [groupBy, setGroupBy] = useState('day');
   const q = useQuery({
@@ -567,7 +594,7 @@ export function SalesPage() {
   });
   return (
     <>
-      <PageHeader title="Продажи" subtitle="Выручка по оплаченным платежам." />
+      <PageHeader title={t('Продажи')} subtitle={t('Выручка по оплаченным платежам.')} />
       <Toolbar
         range={range}
         onRange={setRange}
@@ -579,29 +606,29 @@ export function SalesPage() {
       <QueryState
         q={q}
         isEmpty={(d) => d.series.length === 0}
-        empty={<Empty title="Продаж в выбранном периоде нет" />}
+        empty={<Empty title={t('Продаж в выбранном периоде нет')} />}
       >
         {(d) => (
           <>
             <div className="stat-grid">
-              <StatTile label="Выручка" value={fmtMoney(d.totals.revenue)} />
-              <StatTile label="Платежей" value={fmtNumber(d.totals.paymentsCount)} />
+              <StatTile label={t('Выручка')} value={fmtMoney(d.totals.revenue)} />
+              <StatTile label={t('Платежей')} value={fmtNumber(d.totals.paymentsCount)} />
               <StatTile
-                label="Возвратов"
+                label={t('Возвратов')}
                 value={fmtNumber(d.totals.refunded)}
-                hint={'на сумму ' + fmtMoney(d.totals.refundedAmount)}
+                hint={t('на сумму {sum}', { sum: fmtMoney(d.totals.refundedAmount) })}
               />
             </div>
             <ChartFrame
-              title="Выручка по периодам, BYN"
+              title={t('Выручка по периодам, BYN')}
               table={
                 <DataTable
                   rows={d.series}
                   rowKey={(r) => r.period}
                   columns={[
-                    { header: 'Период', render: (r) => r.period },
-                    { header: 'Платежей', className: 'num', render: (r) => r.count },
-                    { header: 'Выручка', className: 'num', render: (r) => fmtMoney(r.revenue) },
+                    { header: t('Период'), render: (r) => r.period },
+                    { header: t('Платежей'), className: 'num', render: (r) => r.count },
+                    { header: t('Выручка'), className: 'num', render: (r) => fmtMoney(r.revenue) },
                   ]}
                 />
               }
@@ -610,7 +637,7 @@ export function SalesPage() {
                 categories={d.series.map((r) => fmtPeriod(r.period))}
                 series={[
                   {
-                    name: 'Выручка',
+                    name: t('Выручка'),
                     color: 'var(--viz-1)',
                     values: d.series.map((r) => Number(r.revenue)),
                   },
@@ -620,15 +647,15 @@ export function SalesPage() {
             </ChartFrame>
             <div className="grid grid-2">
               <ChartFrame
-                title="Выручка по абонементам, BYN"
+                title={t('Выручка по абонементам, BYN')}
                 table={
                   <DataTable
                     rows={d.byMembership}
                     rowKey={(r) => r.membershipId}
                     columns={[
-                      { header: 'Абонемент', render: (r) => r.name },
-                      { header: 'Продаж', className: 'num', render: (r) => r.count },
-                      { header: 'Выручка', className: 'num', render: (r) => fmtMoney(r.revenue) },
+                      { header: t('Абонемент'), render: (r) => r.name },
+                      { header: t('Продаж'), className: 'num', render: (r) => r.count },
+                      { header: t('Выручка'), className: 'num', render: (r) => fmtMoney(r.revenue) },
                     ]}
                   />
                 }
@@ -642,14 +669,17 @@ export function SalesPage() {
                 />
               </ChartFrame>
               <section className="card">
-                <h2>По способам оплаты</h2>
+                <h2>{t('По способам оплаты')}</h2>
                 <DataTable
                   rows={d.byMethod}
                   rowKey={(r) => r.method}
                   columns={[
-                    { header: 'Способ', render: (r) => PAYMENT_METHOD[r.method] ?? r.method },
-                    { header: 'Платежей', className: 'num', render: (r) => r.count },
-                    { header: 'Выручка', className: 'num', render: (r) => fmtMoney(r.revenue) },
+                    {
+                      header: t('Способ'),
+                      render: (r) => t(PAYMENT_METHOD[r.method] ?? r.method),
+                    },
+                    { header: t('Платежей'), className: 'num', render: (r) => r.count },
+                    { header: t('Выручка'), className: 'num', render: (r) => fmtMoney(r.revenue) },
                   ]}
                 />
               </section>
@@ -674,6 +704,7 @@ interface Attendance {
 }
 
 export function AttendancePage() {
+  const { t } = useI18n();
   const [range, setRange] = useRange();
   const [groupBy, setGroupBy] = useState('day');
   const q = useQuery({
@@ -683,8 +714,8 @@ export function AttendancePage() {
   return (
     <>
       <PageHeader
-        title="Посещаемость"
-        subtitle="Записи и отметки тренеров: пришёл или не пришёл."
+        title={t('Посещаемость')}
+        subtitle={t('Записи и отметки тренеров: пришёл или не пришёл.')}
       />
       <Toolbar
         range={range}
@@ -697,35 +728,35 @@ export function AttendancePage() {
       <QueryState
         q={q}
         isEmpty={(d) => d.series.length === 0}
-        empty={<Empty title="Записей в выбранном периоде нет" />}
+        empty={<Empty title={t('Записей в выбранном периоде нет')} />}
       >
         {(d) => (
           <>
             <div className="stat-grid">
-              <StatTile label="Записей" value={fmtNumber(d.totals.bookings)} />
-              <StatTile label="Пришли" value={fmtNumber(d.totals.attended)} />
-              <StatTile label="Не пришли" value={fmtNumber(d.totals.missed)} />
-              <StatTile label="Без отметки" value={fmtNumber(d.totals.unmarked)} />
+              <StatTile label={t('Записей')} value={fmtNumber(d.totals.bookings)} />
+              <StatTile label={t('Пришли')} value={fmtNumber(d.totals.attended)} />
+              <StatTile label={t('Не пришли')} value={fmtNumber(d.totals.missed)} />
+              <StatTile label={t('Без отметки')} value={fmtNumber(d.totals.unmarked)} />
               <StatTile
-                label="Посещаемость"
+                label={t('Посещаемость')}
                 value={fmtNumber(d.totals.attendanceRatePct, 1) + '%'}
               />
             </div>
             <ChartFrame
-              title="Посещения по периодам"
+              title={t('Посещения по периодам')}
               legend={[
-                { label: 'Пришли', color: 'var(--viz-1)' },
-                { label: 'Не пришли', color: 'var(--viz-2)' },
+                { label: t('Пришли'), color: 'var(--viz-1)' },
+                { label: t('Не пришли'), color: 'var(--viz-2)' },
               ]}
               table={
                 <DataTable
                   rows={d.series}
                   rowKey={(r) => r.period}
                   columns={[
-                    { header: 'Период', render: (r) => r.period },
-                    { header: 'Записей', className: 'num', render: (r) => r.bookings },
-                    { header: 'Пришли', className: 'num', render: (r) => r.attended },
-                    { header: 'Не пришли', className: 'num', render: (r) => r.missed },
+                    { header: t('Период'), render: (r) => r.period },
+                    { header: t('Записей'), className: 'num', render: (r) => r.bookings },
+                    { header: t('Пришли'), className: 'num', render: (r) => r.attended },
+                    { header: t('Не пришли'), className: 'num', render: (r) => r.missed },
                   ]}
                 />
               }
@@ -735,27 +766,27 @@ export function AttendancePage() {
                 categories={d.series.map((r) => fmtPeriod(r.period))}
                 series={[
                   {
-                    name: 'Пришли',
+                    name: t('Пришли'),
                     color: 'var(--viz-1)',
                     values: d.series.map((r) => r.attended),
                   },
                   {
-                    name: 'Не пришли',
+                    name: t('Не пришли'),
                     color: 'var(--viz-2)',
                     values: d.series.map((r) => r.missed),
                   },
                 ]}
               />
             </ChartFrame>
-            <h2>По типам тренировок</h2>
+            <h2>{t('По типам тренировок')}</h2>
             <DataTable
               rows={d.byType}
               rowKey={(r) => r.typeId}
               columns={[
-                { header: 'Тип', render: (r) => r.name },
-                { header: 'Записей', className: 'num', render: (r) => r.bookings },
-                { header: 'Пришли', className: 'num', render: (r) => r.attended },
-                { header: 'Не пришли', className: 'num', render: (r) => r.missed },
+                { header: t('Тип'), render: (r) => r.name },
+                { header: t('Записей'), className: 'num', render: (r) => r.bookings },
+                { header: t('Пришли'), className: 'num', render: (r) => r.attended },
+                { header: t('Не пришли'), className: 'num', render: (r) => r.missed },
               ]}
             />
           </>

@@ -3,8 +3,9 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../api/client';
 import type { ClientMembership, Membership, Payment } from '../api/types';
-import { fmtMoney, plural } from '../api/format';
+import { fmtMoney } from '../api/format';
 import { useAuth } from '../auth/AuthContext';
+import { plural, t, useI18n } from '../i18n';
 import { Empty, QueryState } from '../components/States';
 import { PageHeader } from '../components/ui';
 import { PaymentModal } from '../components/PaymentModal';
@@ -12,11 +13,12 @@ import { useToast } from '../components/Toast';
 
 export function visitsLabel(m: { visitsTotal: number | null }): string {
   return m.visitsTotal === null
-    ? 'Безлимит'
-    : m.visitsTotal + ' ' + plural(m.visitsTotal, 'посещение', 'посещения', 'посещений');
+    ? t('Безлимит')
+    : m.visitsTotal + ' ' + t(plural(m.visitsTotal, 'посещение', 'посещения', 'посещений'));
 }
 
 export default function MembershipsCatalogPage() {
+  const { t, plural } = useI18n();
   const { user } = useAuth();
   const navigate = useNavigate();
   const qc = useQueryClient();
@@ -38,7 +40,9 @@ export default function MembershipsCatalogPage() {
   const onPay = async (simulate: 'success' | 'fail') => {
     if (!selected) return;
     await buy.mutateAsync({ m: selected, simulate });
-    toast.success('Оплата прошла успешно. Абонемент «' + selected.name + '» оформлен.');
+    toast.success(
+      t('Оплата прошла успешно. Абонемент «{name}» оформлен.', { name: selected.name }),
+    );
     setSelected(null);
     qc.invalidateQueries({ queryKey: ['my-memberships'] });
     qc.invalidateQueries({ queryKey: ['payments'] });
@@ -48,13 +52,13 @@ export default function MembershipsCatalogPage() {
   return (
     <>
       <PageHeader
-        title="Абонементы"
-        subtitle="Выберите подходящий формат: с ограниченным числом посещений или безлимитный."
+        title={t('Абонементы')}
+        subtitle={t('Выберите подходящий формат: с ограниченным числом посещений или безлимитный.')}
       />
       <QueryState
         q={q}
         isEmpty={(d) => d.length === 0}
-        empty={<Empty title="Абонементы пока не опубликованы" />}
+        empty={<Empty title={t('Абонементы пока не опубликованы')} />}
       >
         {(list) => (
           <div className="grid grid-3">
@@ -64,13 +68,13 @@ export default function MembershipsCatalogPage() {
                 <p className="plan-price">{fmtMoney(m.price)}</p>
                 <ul className="plan-facts">
                   <li>
-                    Срок: {m.durationDays} {plural(m.durationDays, 'день', 'дня', 'дней')}
+                    {t('Срок:')} {m.durationDays} {t(plural(m.durationDays, 'день', 'дня', 'дней'))}
                   </li>
                   <li>{visitsLabel(m)}</li>
                 </ul>
                 {m.description && <p className="muted small">{m.description}</p>}
                 <p className="small">
-                  <strong>Услуги:</strong>
+                  <strong>{t('Услуги:')}</strong>
                 </p>
                 <ul className="chips">
                   {m.services.map((s) => (
@@ -84,7 +88,7 @@ export default function MembershipsCatalogPage() {
                       className="btn btn-primary btn-block"
                       onClick={() => setSelected(m)}
                     >
-                      Купить
+                      {t('Купить')}
                     </button>
                   ) : !user ? (
                     <Link
@@ -92,7 +96,7 @@ export default function MembershipsCatalogPage() {
                       state={{ from: '/memberships' }}
                       className="btn btn-secondary btn-block"
                     >
-                      Войти для покупки
+                      {t('Войти для покупки')}
                     </Link>
                   ) : null}
                 </div>
@@ -103,14 +107,12 @@ export default function MembershipsCatalogPage() {
       </QueryState>
       {selected && (
         <PaymentModal
-          title="Покупка абонемента"
-          description={
-            selected.name +
-            ': ' +
-            selected.durationDays +
-            ' дн., ' +
-            visitsLabel(selected).toLowerCase()
-          }
+          title={t('Покупка абонемента')}
+          description={t('{name}: {days} дн., {visits}', {
+            name: selected.name,
+            days: selected.durationDays,
+            visits: visitsLabel(selected).toLowerCase(),
+          })}
           amount={selected.price}
           onPay={onPay}
           onClose={() => setSelected(null)}

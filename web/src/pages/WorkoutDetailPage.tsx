@@ -4,11 +4,13 @@ import { api } from '../api/client';
 import type { Workout, WorkoutType } from '../api/types';
 import { fmtDayLong } from '../api/format';
 import { useAuth } from '../auth/AuthContext';
+import { useI18n } from '../i18n';
 import { QueryState } from '../components/States';
 import { Badge } from '../components/ui';
 import { Seats, timeRange, useMyActiveBookings, WorkoutAction } from '../components/WorkoutParts';
 
 export default function WorkoutDetailPage() {
+  const { t } = useI18n();
   const { id } = useParams();
   const { user } = useAuth();
   const q = useQuery({
@@ -41,7 +43,7 @@ export default function WorkoutDetailPage() {
   return (
     <>
       <p>
-        <Link to="/workouts">← Ко всему расписанию</Link>
+        <Link to="/workouts">{t('← Ко всему расписанию')}</Link>
       </p>
       <QueryState q={q}>
         {(w) => (
@@ -56,14 +58,16 @@ export default function WorkoutDetailPage() {
               {w.status !== 'SCHEDULED' && (
                 <Badge
                   status={w.status}
-                  label={w.status === 'CANCELLED' ? 'Занятие отменено' : 'Занятие проведено'}
+                  label={
+                    w.status === 'CANCELLED' ? t('Занятие отменено') : t('Занятие проведено')
+                  }
                 />
               )}
             </div>
             {typeQ.data?.description && <p>{typeQ.data.description}</p>}
             <dl className="facts">
               <div>
-                <dt>Тренер</dt>
+                <dt>{t('Тренер')}</dt>
                 <dd>
                   {w.trainer.fullName}
                   <br />
@@ -71,27 +75,27 @@ export default function WorkoutDetailPage() {
                 </dd>
               </div>
               <div>
-                <dt>Зал</dt>
+                <dt>{t('Зал')}</dt>
                 <dd>{w.room.name}</dd>
               </div>
               <div>
-                <dt>Вместимость</dt>
+                <dt>{t('Вместимость')}</dt>
                 <dd>{w.capacity}</dd>
               </div>
               <div>
-                <dt>Формат</dt>
-                <dd>{w.type.isPersonal ? 'Персональная' : 'Групповая'}</dd>
+                <dt>{t('Формат')}</dt>
+                <dd>{w.type.isPersonal ? t('Персональная') : t('Групповая')}</dd>
               </div>
               {typeQ.data && (
                 <div>
-                  <dt>Услуга</dt>
+                  <dt>{t('Услуга')}</dt>
                   <dd>{typeQ.data.serviceName}</dd>
                 </div>
               )}
             </dl>
             {w.status === 'SCHEDULED' && (
               <div className="detail-seats">
-                <h2>Свободные места</h2>
+                <h2>{t('Свободные места')}</h2>
                 <Seats workout={w} />
               </div>
             )}

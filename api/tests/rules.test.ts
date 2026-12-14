@@ -6,7 +6,6 @@ import type { AuthUser } from '../src/types.js';
 import {
   baseType,
   freeSeats,
-  hoursFromNow,
   makeClient,
   makeMembership,
   makeWorkout,

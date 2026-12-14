@@ -11,14 +11,16 @@ import { Badge, ConfirmModal, Field, Modal, PageHeader } from '../components/ui'
 import { useToast } from '../components/Toast';
 import { timeRange } from '../components/WorkoutParts';
 import { FreezeForm, MembershipCard } from './CabinetPages';
+import { useI18n } from '../i18n';
 
 const orNull = (v: unknown) => (String(v ?? '').trim() === '' ? null : String(v).trim());
 
 export function ClientsPage() {
+  const { t } = useI18n();
   const cfg: CrudConfig<ClientRow> = {
-    title: 'Клиенты',
-    subtitle: 'Карточки клиентов, оформление абонементов и записи от имени клиента.',
-    singular: 'клиент',
+    title: t('Клиенты'),
+    subtitle: t('Карточки клиентов, оформление абонементов и записи от имени клиента.'),
+    singular: t('клиент'),
     endpoint: '/clients',
     queryKey: 'clients',
     canDelete: false,
@@ -28,38 +30,46 @@ export function ClientsPage() {
     rowName: (r) => r.fullName,
     rowExtra: (r) => (
       <Link className="btn btn-primary btn-sm" to={'/admin/clients/' + r.id}>
-        Карточка
+        {t('Карточка')}
       </Link>
     ),
     columns: [
-      { header: 'ФИО', render: (r) => r.fullName },
-      { header: 'E-mail', render: (r) => r.email },
-      { header: 'Телефон', render: (r) => r.phone ?? '-' },
+      { header: t('ФИО'), render: (r) => r.fullName },
+      { header: t('E-mail'), render: (r) => r.email },
+      { header: t('Телефон'), render: (r) => r.phone ?? '-' },
       {
-        header: 'Абонемент',
+        header: t('Абонемент'),
         render: (r) =>
           r.activeMembership ? (
-            r.activeMembership.name + ' до ' + fmtDate(r.activeMembership.endDate)
+            t('{name} до {date}', {
+              name: r.activeMembership.name,
+              date: fmtDate(r.activeMembership.endDate),
+            })
           ) : (
-            <span className="muted">Нет действующего</span>
+            <span className="muted">{t('Нет действующего')}</span>
           ),
       },
-      { header: 'Регистрация', render: (r) => fmtDate(r.registeredAt) },
+      { header: t('Регистрация'), render: (r) => fmtDate(r.registeredAt) },
     ],
     fields: [
-      { name: 'fullName', label: 'ФИО', type: 'text', required: true, minLength: 3 },
-      { name: 'email', label: 'E-mail', type: 'email', required: true, on: 'create' },
+      { name: 'fullName', label: t('ФИО'), type: 'text', required: true, minLength: 3 },
+      { name: 'email', label: t('E-mail'), type: 'email', required: true, on: 'create' },
       {
         name: 'password',
-        label: 'Пароль',
+        label: t('Пароль'),
         type: 'password',
         required: true,
         on: 'create',
-        hint: 'Не менее 8 символов, буква и цифра',
+        hint: t('Не менее 8 символов, буква и цифра'),
       },
-      { name: 'phone', label: 'Телефон', type: 'text' },
-      { name: 'birthDate', label: 'Дата рождения', type: 'text', hint: 'Формат ГГГГ-ММ-ДД' },
-      { name: 'notes', label: 'Заметки', type: 'textarea' },
+      { name: 'phone', label: t('Телефон'), type: 'text' },
+      {
+        name: 'birthDate',
+        label: t('Дата рождения'),
+        type: 'text',
+        hint: t('Формат ГГГГ-ММ-ДД'),
+      },
+      { name: 'notes', label: t('Заметки'), type: 'textarea' },
     ],
     initial: (r) => ({
       fullName: r?.fullName ?? '',
@@ -100,6 +110,7 @@ function IssueModal({
   onClose: () => void;
   onDone: () => void;
 }) {
+  const { t } = useI18n();
   const toast = useToast();
   const plans = useQuery({
     queryKey: ['memberships'],
@@ -127,8 +138,8 @@ function IssueModal({
     onSuccess: () => {
       toast.success(
         renewOf
-          ? 'Абонемент продлён, платёж зарегистрирован'
-          : 'Абонемент оформлен, платёж зарегистрирован',
+          ? t('Абонемент продлён, платёж зарегистрирован')
+          : t('Абонемент оформлен, платёж зарегистрирован'),
       );
       onDone();
     },
@@ -138,11 +149,11 @@ function IssueModal({
   const submit = (e: FormEvent) => {
     e.preventDefault();
     if (!membershipId) {
-      setError('Выберите вид абонемента');
+      setError(t('Выберите вид абонемента'));
       return;
     }
     if (amount.trim() && (Number.isNaN(Number(amount)) || Number(amount) < 0)) {
-      setError('Сумма должна быть неотрицательным числом');
+      setError(t('Сумма должна быть неотрицательным числом'));
       return;
     }
     setError(null);
@@ -150,11 +161,14 @@ function IssueModal({
   };
 
   return (
-    <Modal title={renewOf ? 'Продление абонемента' : 'Оформление абонемента'} onClose={onClose}>
+    <Modal
+      title={renewOf ? t('Продление абонемента') : t('Оформление абонемента')}
+      onClose={onClose}
+    >
       <form className="form" onSubmit={submit} noValidate>
-        <Field label="Вид абонемента">
+        <Field label={t('Вид абонемента')}>
           <select value={membershipId} onChange={(e) => setMembershipId(e.target.value)}>
-            {!renewOf && <option value="">Выберите...</option>}
+            {!renewOf && <option value="">{t('Выберите...')}</option>}
             {(plans.data ?? []).map((m) => (
               <option key={m.id} value={m.id}>
                 {m.name} - {fmtMoney(m.price)}
@@ -163,7 +177,7 @@ function IssueModal({
           </select>
         </Field>
         {!renewOf && (
-          <Field label="Дата начала">
+          <Field label={t('Дата начала')}>
             <input
               type="date"
               min={todayIso()}
@@ -172,14 +186,14 @@ function IssueModal({
             />
           </Field>
         )}
-        <Field label="Способ оплаты">
+        <Field label={t('Способ оплаты')}>
           <select value={method} onChange={(e) => setMethod(e.target.value)}>
-            <option value="CASH">Наличные</option>
-            <option value="TRANSFER">Перевод</option>
-            <option value="CARD_DEMO">Карта (демо)</option>
+            <option value="CASH">{t('Наличные')}</option>
+            <option value="TRANSFER">{t('Перевод')}</option>
+            <option value="CARD_DEMO">{t('Карта (демо)')}</option>
           </select>
         </Field>
-        <Field label="Сумма, BYN" hint="Если не указана, используется цена абонемента">
+        <Field label={t('Сумма, BYN')} hint={t('Если не указана, используется цена абонемента')}>
           <input
             type="number"
             min={0}
@@ -195,10 +209,10 @@ function IssueModal({
         )}
         <div className="form-actions">
           <button type="button" className="btn btn-secondary" onClick={onClose}>
-            Отмена
+            {t('Отмена')}
           </button>
           <button type="submit" className="btn btn-primary" disabled={save.isPending}>
-            {renewOf ? 'Продлить' : 'Оформить'}
+            {renewOf ? t('Продлить') : t('Оформить')}
           </button>
         </div>
       </form>
@@ -207,6 +221,7 @@ function IssueModal({
 }
 
 export function ClientDetailPage() {
+  const { t } = useI18n();
   const { id } = useParams();
   const qc = useQueryClient();
   const toast = useToast();
@@ -241,7 +256,7 @@ export function ClientDetailPage() {
   const cancelMembership = useMutation({
     mutationFn: (cm: ClientMembership) => api.post('/client-memberships/' + cm.id + '/cancel'),
     onSuccess: () => {
-      toast.success('Абонемент отменён');
+      toast.success(t('Абонемент отменён'));
       setCancelFor(null);
       refresh();
     },
@@ -253,7 +268,7 @@ export function ClientDetailPage() {
   const unfreeze = useMutation({
     mutationFn: (f: Freeze) => api.post('/freezes/' + f.id + '/cancel'),
     onSuccess: () => {
-      toast.success('Абонемент разморожен');
+      toast.success(t('Абонемент разморожен'));
       refresh();
     },
     onError: (e) => toast.error(errorText(e)),
@@ -262,10 +277,10 @@ export function ClientDetailPage() {
   return (
     <>
       <p>
-        <Link to="/admin/clients">← К списку клиентов</Link>
+        <Link to="/admin/clients">{t('← К списку клиентов')}</Link>
       </p>
       {!valid ? (
-        <Empty title="Некорректный номер клиента" />
+        <Empty title={t('Некорректный номер клиента')} />
       ) : (
         <QueryState q={q}>
           {(c) => (
@@ -275,29 +290,29 @@ export function ClientDetailPage() {
                 subtitle={
                   c.email +
                   (c.phone ? ' · ' + c.phone : '') +
-                  ' · клиент с ' +
-                  fmtDate(c.registeredAt)
+                  ' · ' +
+                  t('клиент с {date}', { date: fmtDate(c.registeredAt) })
                 }
                 actions={
                   <>
                     <Badge
                       tone={c.isActive ? 'ok' : 'neutral'}
-                      label={c.isActive ? 'Активен' : 'Отключён'}
+                      label={c.isActive ? t('Активен') : t('Отключён')}
                     />
                     <button
                       type="button"
                       className="btn btn-primary"
                       onClick={() => setIssue({ renewOf: null })}
                     >
-                      Оформить абонемент
+                      {t('Оформить абонемент')}
                     </button>
                   </>
                 }
               />
-              <h2>Абонементы</h2>
+              <h2>{t('Абонементы')}</h2>
               {c.memberships.length === 0 ? (
-                <Empty title="У клиента нет абонементов">
-                  Оформите первый абонемент кнопкой выше.
+                <Empty title={t('У клиента нет абонементов')}>
+                  {t('Оформите первый абонемент кнопкой выше.')}
                 </Empty>
               ) : (
                 <div className="grid grid-2">
@@ -313,7 +328,7 @@ export function ClientDetailPage() {
                               className="btn btn-secondary btn-sm"
                               onClick={() => setFreezeFor(cm)}
                             >
-                              Заморозить
+                              {t('Заморозить')}
                             </button>
                           )}
                           {cm.status === 'FROZEN' && cm.activeFreeze && (
@@ -323,7 +338,7 @@ export function ClientDetailPage() {
                               disabled={unfreeze.isPending}
                               onClick={() => unfreeze.mutate(cm.activeFreeze!)}
                             >
-                              Разморозить
+                              {t('Разморозить')}
                             </button>
                           )}
                           {cm.status !== 'CANCELLED' && (
@@ -332,7 +347,7 @@ export function ClientDetailPage() {
                               className="btn btn-primary btn-sm"
                               onClick={() => setIssue({ renewOf: cm })}
                             >
-                              Продлить
+                              {t('Продлить')}
                             </button>
                           )}
                           {(cm.status === 'ACTIVE' || cm.status === 'FROZEN') && (
@@ -341,7 +356,7 @@ export function ClientDetailPage() {
                               className="btn btn-danger-outline btn-sm"
                               onClick={() => setCancelFor(cm)}
                             >
-                              Отменить
+                              {t('Отменить')}
                             </button>
                           )}
                         </>
@@ -350,11 +365,11 @@ export function ClientDetailPage() {
                   ))}
                 </div>
               )}
-              <h2>Последние записи</h2>
+              <h2>{t('Последние записи')}</h2>
               <QueryState
                 q={bookings}
                 isEmpty={(d) => d.items.length === 0}
-                empty={<Empty title="Записей нет" />}
+                empty={<Empty title={t('Записей нет')} />}
               >
                 {(d) => (
                   <DataTable
@@ -362,20 +377,22 @@ export function ClientDetailPage() {
                     rowKey={(b) => b.id}
                     columns={[
                       {
-                        header: 'Занятие',
+                        header: t('Занятие'),
                         render: (b) => (
                           <Link to={'/admin/workouts/' + b.workoutId}>{b.workout.type.name}</Link>
                         ),
                       },
                       {
-                        header: 'Дата',
+                        header: t('Дата'),
                         render: (b) => fmtDate(b.workout.startTime) + ', ' + timeRange(b.workout),
                       },
                       {
-                        header: 'Статус',
-                        render: (b) => <Badge status={b.status} label={BOOKING_STATUS[b.status]} />,
+                        header: t('Статус'),
+                        render: (b) => (
+                          <Badge status={b.status} label={t(BOOKING_STATUS[b.status])} />
+                        ),
                       },
-                      { header: 'Создана', render: (b) => fmtDateTime(b.createdAt) },
+                      { header: t('Создана'), render: (b) => fmtDateTime(b.createdAt) },
                     ]}
                   />
                 )}
@@ -401,7 +418,7 @@ export function ClientDetailPage() {
           onClose={() => setFreezeFor(null)}
           create={(days) => api.post('/client-memberships/' + freezeFor.id + '/freezes', { days })}
           onDone={() => {
-            toast.success('Абонемент заморожен');
+            toast.success(t('Абонемент заморожен'));
             setFreezeFor(null);
             refresh();
           }}
@@ -409,13 +426,12 @@ export function ClientDetailPage() {
       )}
       {cancelFor && (
         <ConfirmModal
-          title="Отмена абонемента"
-          text={
-            'Отменить абонемент «' +
-            cancelFor.name +
-            '»? Активные записи клиента будут отменены. Статус нельзя вернуть.'
-          }
-          confirmLabel="Отменить абонемент"
+          title={t('Отмена абонемента')}
+          text={t(
+            'Отменить абонемент «{name}»? Активные записи клиента будут отменены. Статус нельзя вернуть.',
+            { name: cancelFor.name },
+          )}
+          confirmLabel={t('Отменить абонемент')}
           danger
           busy={cancelMembership.isPending}
           onConfirm={() => cancelMembership.mutate(cancelFor)}

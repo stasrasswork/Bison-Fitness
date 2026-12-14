@@ -1,12 +1,13 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { api } from '../api/client';
 import type { Room, Trainer, Workout, WorkoutType } from '../api/types';
 import { addDaysIso, fmtDate, fmtDayLong, isoDay, mondayOf, todayIso } from '../api/format';
 import { useAuth } from '../auth/AuthContext';
+import { useI18n } from '../i18n';
 import { Empty, QueryState } from '../components/States';
-import { PageHeader } from '../components/ui';
+import { FilterSelect, PageHeader } from '../components/ui';
 import {
   Seats,
   timeRange,
@@ -35,6 +36,7 @@ export function useCatalogLists() {
 }
 
 export default function WorkoutsPage() {
+  const { t } = useI18n();
   const { user } = useAuth();
   const { types, trainers, rooms } = useCatalogLists();
   const [date, setDate] = useState(todayIso());
@@ -55,6 +57,8 @@ export default function WorkoutsPage() {
     queryKey: ['workouts', mode, date, typeId, trainerId, roomId, onlyFree],
     queryFn: () =>
       api.get<{ items: Workout[]; meta: { from: string; to: string } }>('/workouts', params),
+    // Keep the current list on screen while the next period/filter loads.
+    placeholderData: keepPreviousData,
   });
   const my = useMyActiveBookings(user?.role === 'CLIENT');
   const bookings = my.data?.items ?? [];
@@ -78,20 +82,22 @@ export default function WorkoutsPage() {
   return (
     <>
       <PageHeader
-        title="Расписание тренировок"
-        subtitle="Выберите занятие и запишитесь онлайн. Свободные места обновляются в реальном времени."
+        title={t('Расписание тренировок')}
+        subtitle={t(
+          'Выберите занятие и запишитесь онлайн. Свободные места обновляются в реальном времени.',
+        )}
       />
-      <section className="filters" aria-label="Фильтры расписания">
+      <section className="filters" aria-label={t('Фильтры расписания')}>
         <div className="filter-group">
           <label>
-            <span className="field-label">Период</span>
+            <span className="field-label">{t('Период')}</span>
             <select value={mode} onChange={(e) => setMode(e.target.value as 'week' | 'day')}>
-              <option value="week">Неделя</option>
-              <option value="day">День</option>
+              <option value="week">{t('Неделя')}</option>
+              <option value="day">{t('День')}</option>
             </select>
           </label>
           <label>
-            <span className="field-label">Дата</span>
+            <span className="field-label">{t('Дата')}</span>
             <input
               type="date"
               value={date}
@@ -99,46 +105,34 @@ export default function WorkoutsPage() {
             />
           </label>
         </div>
-        <label>
-          <span className="field-label">Тип тренировки</span>
-          <select value={typeId} onChange={(e) => setTypeId(e.target.value)}>
-            <option value="">Все типы</option>
-            {types.map((t) => (
-              <option key={t.id} value={t.id}>
-                {t.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          <span className="field-label">Тренер</span>
-          <select value={trainerId} onChange={(e) => setTrainerId(e.target.value)}>
-            <option value="">Все тренеры</option>
-            {trainers.map((t) => (
-              <option key={t.id} value={t.id}>
-                {t.fullName}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          <span className="field-label">Зал</span>
-          <select value={roomId} onChange={(e) => setRoomId(e.target.value)}>
-            <option value="">Все залы</option>
-            {rooms.map((r) => (
-              <option key={r.id} value={r.id}>
-                {r.name}
-              </option>
-            ))}
-          </select>
-        </label>
+        <FilterSelect
+          label={t('Тип тренировки')}
+          allLabel={t('Все типы')}
+          value={typeId}
+          onChange={setTypeId}
+          options={types}
+        />
+        <FilterSelect
+          label={t('Тренер')}
+          allLabel={t('Все тренеры')}
+          value={trainerId}
+          onChange={setTrainerId}
+          options={trainers.map((x) => ({ id: x.id, name: x.fullName }))}
+        />
+        <FilterSelect
+          label={t('Зал')}
+          allLabel={t('Все залы')}
+          value={roomId}
+          onChange={setRoomId}
+          options={rooms}
+        />
         <label className="check">
           <input
             type="checkbox"
             checked={onlyFree}
             onChange={(e) => setOnlyFree(e.target.checked)}
           />
-          <span>Только со свободными местами</span>
+          <span>{t('Только со свободными местами')}</span>
         </label>
       </section>
 
@@ -148,7 +142,7 @@ export default function WorkoutsPage() {
           className="btn btn-secondary btn-sm"
           onClick={() => setDate(addDaysIso(date, -step))}
         >
-          Назад
+          {t('Назад')}
         </button>
         <strong>{periodLabel}</strong>
         <button
@@ -156,14 +150,14 @@ export default function WorkoutsPage() {
           className="btn btn-secondary btn-sm"
           onClick={() => setDate(todayIso())}
         >
-          Сегодня
+          {t('Сегодня')}
         </button>
         <button
           type="button"
           className="btn btn-secondary btn-sm"
           onClick={() => setDate(addDaysIso(date, step))}
         >
-          Вперёд
+          {t('Вперёд')}
         </button>
       </div>
 
@@ -171,11 +165,13 @@ export default function WorkoutsPage() {
         q={q}
         isEmpty={(d) => d.items.length === 0}
         empty={
-          <Empty title="Занятий не найдено">Измените фильтры или выберите другую неделю.</Empty>
+          <Empty title={t('Занятий не найдено')}>
+            {t('Измените фильтры или выберите другую неделю.')}
+          </Empty>
         }
       >
         {() => (
-          <div className="day-groups">
+          <div className="day-groups" aria-busy={q.isPlaceholderData}>
             {groups.map(([day, list]) => (
               <section key={day} className="day-group">
                 <h2 className="day-title">{fmtDayLong(list[0].startTime)}</h2>

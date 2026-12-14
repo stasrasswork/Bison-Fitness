@@ -34,7 +34,6 @@ const CA: Role[] = ['CLIENT', 'ADMIN'];
 const range = { from: 'date?', to: 'date?' };
 
 export const routeTable: RouteDef[] = [
-  // Auth
   {
     method: 'post',
     path: '/auth/register',
@@ -115,7 +114,6 @@ export const routeTable: RouteDef[] = [
     body: { currentPassword: 'string', newPassword: 'string' },
   },
 
-  // Catalog and dictionaries
   {
     method: 'get',
     path: '/rooms',
@@ -375,7 +373,6 @@ export const routeTable: RouteDef[] = [
     status: 204,
   },
 
-  // Users and clients
   {
     method: 'get',
     path: '/users',
@@ -482,7 +479,6 @@ export const routeTable: RouteDef[] = [
     },
   },
 
-  // Schedule
   {
     method: 'get',
     path: '/workouts',
@@ -578,7 +574,6 @@ export const routeTable: RouteDef[] = [
     query: { from: 'datetime?', to: 'datetime?', page: 'integer?', pageSize: 'integer?' },
   },
 
-  // Client memberships and freezes
   {
     method: 'get',
     path: '/my/memberships',
@@ -685,7 +680,6 @@ export const routeTable: RouteDef[] = [
     handler: ops.cancelFreeze,
   },
 
-  // Bookings
   {
     method: 'post',
     path: '/bookings',
@@ -739,7 +733,6 @@ export const routeTable: RouteDef[] = [
     handler: ops.cancelBooking,
   },
 
-  // Visits
   {
     method: 'put',
     path: '/workouts/:workoutId/visits/:clientId',
@@ -783,7 +776,6 @@ export const routeTable: RouteDef[] = [
     },
   },
 
-  // Payments
   {
     method: 'post',
     path: '/my/payments/:id/pay',
@@ -848,7 +840,6 @@ export const routeTable: RouteDef[] = [
     handler: ops.refundPayment,
   },
 
-  // Settings
   {
     method: 'get',
     path: '/settings',
@@ -867,7 +858,6 @@ export const routeTable: RouteDef[] = [
     body: { value: 'string' },
   },
 
-  // Analytics
   {
     method: 'get',
     path: '/analytics/summary',

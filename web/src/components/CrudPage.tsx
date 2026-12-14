@@ -6,6 +6,7 @@ import { Empty, errorText, QueryState } from './States';
 import { Badge, ConfirmModal, Field, Modal, PageHeader, Pagination } from './ui';
 import { DataTable, type Column } from './DataTable';
 import { useToast } from './Toast';
+import { t, useI18n } from '../i18n';
 
 export type FormValue = string | boolean | number[];
 export type FormValues = Record<string, FormValue>;
@@ -42,7 +43,6 @@ export interface CrudConfig<T extends { id: number }> {
   rowExtra?: (row: T) => ReactNode;
 }
 
-/** A field is shown in the form unless it is limited to the other mode (create or edit). */
 function isFieldShown(f: FieldDef, isEdit: boolean): boolean {
   return !((f.on === 'create' && isEdit) || (f.on === 'edit' && !isEdit));
 }
@@ -54,27 +54,28 @@ function validate(fields: FieldDef[], values: FormValues, isEdit: boolean): Reco
     const v = values[f.name];
     if (f.type === 'multi') {
       if (f.required && (!Array.isArray(v) || v.length === 0))
-        errs[f.name] = 'Выберите хотя бы один вариант';
+        errs[f.name] = t('Выберите хотя бы один вариант');
       continue;
     }
     if (f.type === 'checkbox') continue;
     const s = String(v ?? '').trim();
     if (f.required && !s) {
-      errs[f.name] = 'Обязательное поле';
+      errs[f.name] = t('Обязательное поле');
       continue;
     }
     if (!s) continue;
     if (f.type === 'email' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s))
-      errs[f.name] = 'Введите корректный e-mail';
+      errs[f.name] = t('Введите корректный e-mail');
     if (f.type === 'number') {
       const n = Number(s);
-      if (Number.isNaN(n)) errs[f.name] = 'Введите число';
-      else if (f.min !== undefined && n < f.min) errs[f.name] = 'Не меньше ' + f.min;
+      if (Number.isNaN(n)) errs[f.name] = t('Введите число');
+      else if (f.min !== undefined && n < f.min)
+        errs[f.name] = t('Не меньше {min}', { min: f.min });
     }
     if (f.type === 'password' && (s.length < 8 || !/[A-Za-zА-Яа-я]/.test(s) || !/\d/.test(s)))
-      errs[f.name] = 'Не менее 8 символов, буква и цифра';
+      errs[f.name] = t('Не менее 8 символов, буква и цифра');
     if (f.minLength && s.length < f.minLength)
-      errs[f.name] = 'Не менее ' + f.minLength + ' символов';
+      errs[f.name] = t('Не менее {n} символов', { n: f.minLength });
   }
   return errs;
 }
@@ -95,6 +96,7 @@ function CrudForm<T extends { id: number }>({
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
   const toast = useToast();
+  const { t: tr } = useI18n();
 
   const save = useMutation({
     mutationFn: () => {
@@ -102,15 +104,15 @@ function CrudForm<T extends { id: number }>({
       return isEdit ? api.patch(cfg.endpoint + '/' + row.id, body) : api.post(cfg.endpoint, body);
     },
     onSuccess: () => {
-      toast.success(isEdit ? 'Изменения сохранены' : 'Запись создана');
+      toast.success(isEdit ? tr('Изменения сохранены') : tr('Запись создана'));
       onSaved();
     },
     onError: (e) => {
       if (e instanceof ApiError && e.code === 'VALIDATION_ERROR' && Array.isArray(e.details)) {
         const fe: Record<string, string> = {};
-        for (const d of e.details as { path: string; message: string }[]) fe[d.path] = d.message;
+        for (const d of e.details as { path: string; message: string }[]) fe[d.path] = tr(d.message);
         setErrors(fe);
-        setError('Проверьте заполнение полей формы');
+        setError(tr('Проверьте заполнение полей формы'));
       } else setError(errorText(e));
     },
   });
@@ -126,7 +128,11 @@ function CrudForm<T extends { id: number }>({
 
   return (
     <Modal
-      title={isEdit ? 'Изменение: ' + cfg.singular : 'Создание: ' + cfg.singular}
+      title={
+        isEdit
+          ? tr('Изменение: {name}', { name: tr(cfg.singular) })
+          : tr('Создание: {name}', { name: tr(cfg.singular) })
+      }
       onClose={onClose}
     >
       <form className="form" onSubmit={submit} noValidate>
@@ -143,7 +149,7 @@ function CrudForm<T extends { id: number }>({
                     checked={v === true}
                     onChange={(e) => set(e.target.checked)}
                   />
-                  <span>{f.label}</span>
+                  <span>{tr(f.label)}</span>
                 </label>
               );
             }
@@ -151,7 +157,7 @@ function CrudForm<T extends { id: number }>({
               const sel = Array.isArray(v) ? v : [];
               return (
                 <fieldset key={f.name} className="fieldset">
-                  <legend className="field-label">{f.label}</legend>
+                  <legend className="field-label">{tr(f.label)}</legend>
                   <div className="check-grid">
                     {(f.options ?? []).map((o) => (
                       <label key={o.value} className="check">
@@ -166,7 +172,7 @@ function CrudForm<T extends { id: number }>({
                             )
                           }
                         />
-                        <span>{o.label}</span>
+                        <span>{tr(o.label)}</span>
                       </label>
                     ))}
                   </div>
@@ -181,9 +187,9 @@ function CrudForm<T extends { id: number }>({
             return (
               <Field
                 key={f.name}
-                label={f.label + (f.required ? ' *' : '')}
+                label={tr(f.label) + (f.required ? ' *' : '')}
                 error={errors[f.name]}
-                hint={f.hint}
+                hint={f.hint ? tr(f.hint) : undefined}
               >
                 {f.type === 'textarea' ? (
                   <textarea
@@ -193,11 +199,11 @@ function CrudForm<T extends { id: number }>({
                   />
                 ) : f.type === 'select' ? (
                   <select value={String(v ?? '')} onChange={(e) => set(e.target.value)}>
-                    {!f.required && <option value="">Не выбрано</option>}
-                    {f.required && !v && <option value="">Выберите...</option>}
+                    {!f.required && <option value="">{tr('Не выбрано')}</option>}
+                    {f.required && !v && <option value="">{tr('Выберите...')}</option>}
                     {(f.options ?? []).map((o) => (
                       <option key={o.value} value={o.value}>
-                        {o.label}
+                        {tr(o.label)}
                       </option>
                     ))}
                   </select>
@@ -220,10 +226,10 @@ function CrudForm<T extends { id: number }>({
         )}
         <div className="form-actions">
           <button type="button" className="btn btn-secondary" onClick={onClose}>
-            Отмена
+            {tr('Отмена')}
           </button>
           <button type="submit" className="btn btn-primary" disabled={save.isPending}>
-            {isEdit ? 'Сохранить' : 'Создать'}
+            {isEdit ? tr('Сохранить') : tr('Создать')}
           </button>
         </div>
       </form>
@@ -234,6 +240,7 @@ function CrudForm<T extends { id: number }>({
 export function CrudPage<T extends { id: number }>({ cfg }: { cfg: CrudConfig<T> }) {
   const qc = useQueryClient();
   const toast = useToast();
+  const { t } = useI18n();
   const [editing, setEditing] = useState<T | null | undefined>(undefined);
   const [deleting, setDeleting] = useState<T | null>(null);
   const [page, setPage] = useState(1);
@@ -267,7 +274,7 @@ export function CrudPage<T extends { id: number }>({ cfg }: { cfg: CrudConfig<T>
   const toggle = useMutation({
     mutationFn: (r: T) => api.patch(cfg.endpoint + '/' + r.id, { isActive: !cfg.isActive!(r) }),
     onSuccess: () => {
-      toast.success('Статус изменён');
+      toast.success(t('Статус изменён'));
       refresh();
     },
     onError: (e) => toast.error(errorText(e)),
@@ -275,7 +282,7 @@ export function CrudPage<T extends { id: number }>({ cfg }: { cfg: CrudConfig<T>
   const remove = useMutation({
     mutationFn: (r: T) => api.del(cfg.endpoint + '/' + r.id),
     onSuccess: () => {
-      toast.success('Запись удалена');
+      toast.success(t('Запись удалена'));
       setDeleting(null);
       refresh();
     },
@@ -290,23 +297,23 @@ export function CrudPage<T extends { id: number }>({ cfg }: { cfg: CrudConfig<T>
     ...(cfg.isActive
       ? [
           {
-            header: 'Статус',
+            header: t('Статус'),
             render: (r: T) => (
               <Badge
                 tone={cfg.isActive!(r) ? 'ok' : 'neutral'}
-                label={cfg.isActive!(r) ? 'Активен' : 'Отключён'}
+                label={cfg.isActive!(r) ? t('Активен') : t('Отключён')}
               />
             ),
           },
         ]
       : []),
     {
-      header: 'Действия',
+      header: t('Действия'),
       render: (r: T) => (
         <div className="row-actions">
           {cfg.rowExtra?.(r)}
           <button type="button" className="btn btn-secondary btn-sm" onClick={() => setEditing(r)}>
-            Изменить
+            {t('Изменить')}
           </button>
           {cfg.isActive && (
             <button
@@ -315,7 +322,7 @@ export function CrudPage<T extends { id: number }>({ cfg }: { cfg: CrudConfig<T>
               disabled={toggle.isPending}
               onClick={() => toggle.mutate(r)}
             >
-              {cfg.isActive(r) ? 'Отключить' : 'Включить'}
+              {cfg.isActive(r) ? t('Отключить') : t('Включить')}
             </button>
           )}
           {cfg.canDelete && (
@@ -324,7 +331,7 @@ export function CrudPage<T extends { id: number }>({ cfg }: { cfg: CrudConfig<T>
               className="btn btn-danger-outline btn-sm"
               onClick={() => setDeleting(r)}
             >
-              Удалить
+              {t('Удалить')}
             </button>
           )}
         </div>
@@ -339,7 +346,7 @@ export function CrudPage<T extends { id: number }>({ cfg }: { cfg: CrudConfig<T>
         subtitle={cfg.subtitle}
         actions={
           <button type="button" className="btn btn-primary" onClick={() => setEditing(null)}>
-            Добавить
+            {t('Добавить')}
           </button>
         }
       />
@@ -347,7 +354,7 @@ export function CrudPage<T extends { id: number }>({ cfg }: { cfg: CrudConfig<T>
         <section className="filters">
           {cfg.searchable && (
             <label>
-              <span className="field-label">Поиск по ФИО или e-mail</span>
+              <span className="field-label">{t('Поиск по ФИО или e-mail')}</span>
               <input
                 type="search"
                 value={search}
@@ -355,13 +362,13 @@ export function CrudPage<T extends { id: number }>({ cfg }: { cfg: CrudConfig<T>
                   setSearch(e.target.value);
                   setPage(1);
                 }}
-                placeholder="Начните вводить"
+                placeholder={t('Начните вводить')}
               />
             </label>
           )}
           {cfg.roleFilter && (
             <label>
-              <span className="field-label">Роль</span>
+              <span className="field-label">{t('Роль')}</span>
               <select
                 value={role}
                 onChange={(e) => {
@@ -369,10 +376,10 @@ export function CrudPage<T extends { id: number }>({ cfg }: { cfg: CrudConfig<T>
                   setPage(1);
                 }}
               >
-                <option value="">Все роли</option>
+                <option value="">{t('Все роли')}</option>
                 {cfg.roleFilter.map((o) => (
                   <option key={o.value} value={o.value}>
-                    {o.label}
+                    {t(o.label)}
                   </option>
                 ))}
               </select>
@@ -383,7 +390,11 @@ export function CrudPage<T extends { id: number }>({ cfg }: { cfg: CrudConfig<T>
       <QueryState
         q={q}
         isEmpty={(d) => d.rows.length === 0}
-        empty={<Empty title="Записей нет">Нажмите «Добавить», чтобы создать первую.</Empty>}
+        empty={
+          <Empty title={t('Записей нет')}>
+            {t('Нажмите «Добавить», чтобы создать первую.')}
+          </Empty>
+        }
       >
         {(d) => (
           <>
@@ -412,13 +423,11 @@ export function CrudPage<T extends { id: number }>({ cfg }: { cfg: CrudConfig<T>
       )}
       {deleting && (
         <ConfirmModal
-          title="Удаление"
-          text={
-            'Удалить «' +
-            cfg.rowName(deleting) +
-            '»? Если на запись есть ссылки, вместо удаления используйте отключение.'
-          }
-          confirmLabel="Удалить"
+          title={t('Удаление')}
+          text={t('Удалить «{name}»? Если на запись есть ссылки, вместо удаления используйте отключение.', {
+            name: cfg.rowName(deleting),
+          })}
+          confirmLabel={t('Удалить')}
           danger
           busy={remove.isPending}
           onConfirm={() => remove.mutate(deleting)}

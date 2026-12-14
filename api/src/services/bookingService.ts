@@ -27,7 +27,6 @@ type BookingRow = Prisma.BookingGetPayload<{ include: typeof bookingInclude }>;
 
 const MAX_ATTEMPTS = 6;
 
-/** Runs a Serializable transaction, retrying on serialization conflicts. */
 export async function runSerializable<T>(
   fn: (tx: Prisma.TransactionClient) => Promise<T>,
 ): Promise<T> {

@@ -27,6 +27,7 @@ import {
   UsersPage,
 } from './pages/AdminDictionaries';
 import SettingsPage from './pages/SettingsPage';
+import ReportsPage from './pages/ReportsPage';
 import {
   SummaryPage,
   HallLoadPage,
@@ -100,6 +101,7 @@ export default function App() {
             <Route path="churn" element={<ChurnPage />} />
             <Route path="sales" element={<SalesPage />} />
             <Route path="attendance" element={<AttendancePage />} />
+            <Route path="reports" element={<ReportsPage />} />
           </Route>
         </Route>
 

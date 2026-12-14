@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { useI18n } from '../i18n';
 import { TableWrap } from './ui';
 
 export interface Column<T> {
@@ -16,6 +17,7 @@ export function DataTable<T>({
   rows: T[];
   rowKey: (row: T) => string | number;
 }) {
+  const { t } = useI18n();
   return (
     <TableWrap>
       <table className="table">
@@ -23,7 +25,7 @@ export function DataTable<T>({
           <tr>
             {columns.map((c) => (
               <th key={c.header} scope="col" className={c.className}>
-                {c.header}
+                {t(c.header)}
               </th>
             ))}
           </tr>

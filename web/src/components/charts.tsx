@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { fmtNumber, WEEKDAYS_SHORT } from '../api/format';
+import { useI18n } from '../i18n';
 
 function useWidth<T extends HTMLElement>(): [RefObject<T | null>, number] {
   const ref = useRef<T>(null);
@@ -53,22 +54,23 @@ export function ChartFrame({
   children: ReactNode;
   table: ReactNode;
 }) {
+  const { t } = useI18n();
   const [view, setView] = useState<'chart' | 'table'>('chart');
   return (
     <figure className="viz card">
       <div className="viz-head">
         <div>
-          <figcaption className="viz-title">{title}</figcaption>
-          {description && <p className="muted small">{description}</p>}
+          <figcaption className="viz-title">{t(title)}</figcaption>
+          {description && <p className="muted small">{t(description)}</p>}
         </div>
-        <div className="seg" role="group" aria-label="Вид данных">
+        <div className="seg" role="group" aria-label={t('Вид данных')}>
           <button
             type="button"
             className={view === 'chart' ? 'on' : ''}
             aria-pressed={view === 'chart'}
             onClick={() => setView('chart')}
           >
-            График
+            {t('График')}
           </button>
           <button
             type="button"
@@ -76,7 +78,7 @@ export function ChartFrame({
             aria-pressed={view === 'table'}
             onClick={() => setView('table')}
           >
-            Таблица
+            {t('Таблица')}
           </button>
         </div>
       </div>
@@ -85,7 +87,7 @@ export function ChartFrame({
           {legend.map((l) => (
             <li key={l.label}>
               <span className="swatch" style={{ background: l.color }} />
-              {l.label}
+              {t(l.label)}
             </li>
           ))}
         </ul>
@@ -117,6 +119,7 @@ export interface HeatCell {
 }
 
 export function Heatmap({ cells }: { cells: HeatCell[] }) {
+  const { t } = useI18n();
   const [ref, width] = useWidth<HTMLDivElement>();
   const [tip, setTip] = useState<TipState | null>(null);
   const hours = cells.map((c) => c.hour);
@@ -138,7 +141,7 @@ export function Heatmap({ cells }: { cells: HeatCell[] }) {
         width={width}
         height={height}
         role="img"
-        aria-label="Тепловая карта загрузки залов по дням недели и часам"
+        aria-label={t('Тепловая карта загрузки залов по дням недели и часам')}
       >
         {Array.from(
           { length: cols },
@@ -163,7 +166,7 @@ export function Heatmap({ cells }: { cells: HeatCell[] }) {
             textAnchor="end"
             className="viz-axis"
           >
-            {d}
+            {t(d)}
           </text>
         ))}
         {WEEKDAYS_SHORT.flatMap((d, r) =>
@@ -192,19 +195,23 @@ export function Heatmap({ cells }: { cells: HeatCell[] }) {
                       c && c.totalCapacity > 0 ? (
                         <>
                           <strong>
-                            {d}, {h}:00-{h + 1}:00
+                            {t('{day}, {from}:00-{to}:00', { day: t(d), from: h, to: h + 1 })}
                           </strong>
                           <br />
-                          Загрузка {fmtNumber(c.loadPct, 1)}%<br />
-                          {c.bookedSeats} из {c.totalCapacity} мест
+                          {t('Загрузка {pct}%', { pct: fmtNumber(c.loadPct, 1) })}
+                          <br />
+                          {t('{booked} из {total} мест', {
+                            booked: c.bookedSeats,
+                            total: c.totalCapacity,
+                          })}
                         </>
                       ) : (
                         <>
                           <strong>
-                            {d}, {h}:00-{h + 1}:00
+                            {t('{day}, {from}:00-{to}:00', { day: t(d), from: h, to: h + 1 })}
                           </strong>
                           <br />
-                          Занятий нет
+                          {t('Занятий нет')}
                         </>
                       ),
                   });
@@ -214,7 +221,7 @@ export function Heatmap({ cells }: { cells: HeatCell[] }) {
           }),
         )}
       </svg>
-      <div className="heat-legend" aria-label="Шкала загрузки">
+      <div className="heat-legend" aria-label={t('Шкала загрузки')}>
         <span>0%</span>
         <span className="heat-scale">
           {SEQ.map((c) => (
@@ -236,6 +243,7 @@ export interface BarItem {
 }
 
 export function HBarChart({ items, max }: { items: BarItem[]; max?: number }) {
+  const { t } = useI18n();
   const [ref, width] = useWidth<HTMLDivElement>();
   const [tip, setTip] = useState<TipState | null>(null);
   const stack = width < 480;
@@ -251,7 +259,7 @@ export function HBarChart({ items, max }: { items: BarItem[]; max?: number }) {
         width={width}
         height={items.length * rowH + 4}
         role="img"
-        aria-label="Столбчатая диаграмма"
+        aria-label={t('Столбчатая диаграмма')}
       >
         {items.map((it, i) => {
           const w = Math.max(2, (it.value / top) * barMax);
@@ -327,6 +335,7 @@ export function ColumnChart({
   stacked?: boolean;
   unit?: string;
 }) {
+  const { t } = useI18n();
   const [ref, width] = useWidth<HTMLDivElement>();
   const [tip, setTip] = useState<TipState | null>(null);
   const [hover, setHover] = useState<number | null>(null);
@@ -356,7 +365,7 @@ export function ColumnChart({
         setHover(null);
       }}
     >
-      <svg width={width} height={height} role="img" aria-label="Столбчатая диаграмма по периодам">
+      <svg width={width} height={height} role="img" aria-label={t('Столбчатая диаграмма по периодам')}>
         {[0, 0.25, 0.5, 0.75, 1].map((t) => (
           <g key={t}>
             <line x1={left} x2={width - 8} y1={y(yMax * t)} y2={y(yMax * t)} className="viz-grid" />
@@ -413,7 +422,7 @@ export function ColumnChart({
                         {series.map((s) => (
                           <div key={s.name}>
                             <span className="swatch" style={{ background: s.color }} />
-                            {s.name}: {fmtNumber(s.values[i] ?? 0)}
+                            {t(s.name)}: {fmtNumber(s.values[i] ?? 0)}
                             {unit}
                           </div>
                         ))}
@@ -440,6 +449,7 @@ export function LineChart({
   values: number[];
   name: string;
 }) {
+  const { t } = useI18n();
   const [ref, width] = useWidth<HTMLDivElement>();
   const [hover, setHover] = useState<number | null>(null);
   const height = width < 520 ? 230 : 280;
@@ -460,7 +470,7 @@ export function LineChart({
 
   return (
     <div className="viz-body" ref={ref} onMouseLeave={() => setHover(null)}>
-      <svg width={width} height={height} role="img" aria-label={name}>
+      <svg width={width} height={height} role="img" aria-label={t(name)}>
         {[0, 0.25, 0.5, 0.75, 1].map((t) => (
           <g key={t}>
             <line
@@ -527,7 +537,7 @@ export function LineChart({
                 <strong>{categories[hover]}</strong>
                 <div>
                   <span className="swatch" style={{ background: 'var(--viz-1)' }} />
-                  {name}: {fmtNumber(values[hover], 1)}%
+                  {t(name)}: {fmtNumber(values[hover], 1)}%
                 </div>
               </>
             ),
@@ -540,11 +550,12 @@ export function LineChart({
 }
 
 export function StatTile({ label, value, hint }: { label: string; value: string; hint?: string }) {
+  const { t } = useI18n();
   return (
     <div className="stat">
-      <span className="stat-label">{label}</span>
+      <span className="stat-label">{t(label)}</span>
       <strong className="stat-value">{value}</strong>
-      {hint && <span className="stat-hint">{hint}</span>}
+      {hint && <span className="stat-hint">{t(hint)}</span>}
     </div>
   );
 }

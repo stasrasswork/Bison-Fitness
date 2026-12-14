@@ -13,6 +13,12 @@ export function parseDateOnly(s: string): Date {
   return new Date(`${s}T00:00:00.000Z`);
 }
 
+/** undefined — не менять поле, null — очистить, строка — разобрать как дату. */
+export function parseOptionalDateOnly(s: string | null | undefined): Date | null | undefined {
+  if (s === undefined) return undefined;
+  return s === null ? null : parseDateOnly(s);
+}
+
 export function addDays(d: Date, n: number): Date {
   return new Date(d.getTime() + n * DAY_MS);
 }
@@ -21,24 +27,20 @@ export function maxDate(a: Date, b: Date): Date {
   return a.getTime() >= b.getTime() ? a : b;
 }
 
-/** Start of the day in Europe/Minsk (as UTC) for a calendar date. */
 export function minskDayStart(dateOnly: Date): Date {
   return new Date(dateOnly.getTime() - MINSK_OFFSET_MS);
 }
 
-/** Calendar date in Europe/Minsk for a point in time (as UTC midnight). */
 export function minskDateOf(instant: Date): Date {
   const shifted = instant.getTime() + MINSK_OFFSET_MS;
   return new Date(Math.floor(shifted / DAY_MS) * DAY_MS);
 }
 
-/** Monday of the week (UTC midnight of the calendar date) containing the date. */
 function weekMonday(dateOnly: Date): Date {
   const dow = (dateOnly.getUTCDay() + 6) % 7;
   return addDays(dateOnly, -dow);
 }
 
-/** ISO week in yyyy-ww format for a Monday. */
 export function isoWeekLabel(monday: Date): string {
   const thursday = addDays(monday, 3);
   const year = thursday.getUTCFullYear();

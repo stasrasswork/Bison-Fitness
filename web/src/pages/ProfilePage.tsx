@@ -4,11 +4,13 @@ import { api } from '../api/client';
 import type { User } from '../api/types';
 import { ROLE_LABEL } from '../api/format';
 import { useAuth } from '../auth/AuthContext';
+import { useI18n } from '../i18n';
 import { Field, PageHeader } from '../components/ui';
 import { errorText } from '../components/States';
 import { useToast } from '../components/Toast';
 
 export default function ProfilePage() {
+  const { t } = useI18n();
   const { user, setUser } = useAuth();
   const toast = useToast();
   const [fullName, setFullName] = useState(user?.fullName ?? '');
@@ -30,7 +32,7 @@ export default function ProfilePage() {
     onSuccess: (u) => {
       setUser(u);
       setError(null);
-      toast.success('Профиль сохранён');
+      toast.success(t('Профиль сохранён'));
     },
     onError: (e) => setError(errorText(e)),
   });
@@ -44,7 +46,7 @@ export default function ProfilePage() {
     onSuccess: () => {
       setPw({ currentPassword: '', newPassword: '', confirm: '' });
       setPwError(null);
-      toast.success('Пароль изменён');
+      toast.success(t('Пароль изменён'));
     },
     onError: (e) => setPwError(errorText(e)),
   });
@@ -54,7 +56,7 @@ export default function ProfilePage() {
   const submitProfile = (e: FormEvent) => {
     e.preventDefault();
     if (fullName.trim().length < 3) {
-      setError('Укажите ФИО полностью');
+      setError(t('Укажите ФИО полностью'));
       return;
     }
     save.mutate();
@@ -66,11 +68,11 @@ export default function ProfilePage() {
       !/[A-Za-zА-Яа-я]/.test(pw.newPassword) ||
       !/\d/.test(pw.newPassword)
     ) {
-      setPwError('Новый пароль: не менее 8 символов, буква и цифра');
+      setPwError(t('Новый пароль: не менее 8 символов, буква и цифра'));
       return;
     }
     if (pw.newPassword !== pw.confirm) {
-      setPwError('Пароли не совпадают');
+      setPwError(t('Пароли не совпадают'));
       return;
     }
     changePw.mutate();
@@ -78,22 +80,25 @@ export default function ProfilePage() {
 
   return (
     <>
-      <PageHeader title="Профиль" subtitle={ROLE_LABEL[user.role] + ' · ' + user.email} />
+      <PageHeader
+        title={t('Профиль')}
+        subtitle={t(ROLE_LABEL[user.role]) + ' · ' + user.email}
+      />
       <div className="grid grid-2">
         <section className="card">
-          <h2>Личные данные</h2>
+          <h2>{t('Личные данные')}</h2>
           <form className="form" onSubmit={submitProfile} noValidate>
-            <Field label="E-mail">
+            <Field label={t('E-mail')}>
               <input value={user.email} disabled />
             </Field>
-            <Field label="ФИО">
+            <Field label={t('ФИО')}>
               <input
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
                 autoComplete="name"
               />
             </Field>
-            <Field label="Телефон">
+            <Field label={t('Телефон')}>
               <input
                 type="tel"
                 value={phone}
@@ -103,7 +108,7 @@ export default function ProfilePage() {
               />
             </Field>
             {user.role === 'CLIENT' && (
-              <Field label="Дата рождения" hint="Заполняется, если хотите изменить">
+              <Field label={t('Дата рождения')} hint={t('Заполняется, если хотите изменить')}>
                 <input
                   type="date"
                   value={birthDate}
@@ -117,14 +122,14 @@ export default function ProfilePage() {
               </div>
             )}
             <button className="btn btn-primary" type="submit" disabled={save.isPending}>
-              Сохранить
+              {t('Сохранить')}
             </button>
           </form>
         </section>
         <section className="card">
-          <h2>Смена пароля</h2>
+          <h2>{t('Смена пароля')}</h2>
           <form className="form" onSubmit={submitPw} noValidate>
-            <Field label="Текущий пароль">
+            <Field label={t('Текущий пароль')}>
               <input
                 type="password"
                 autoComplete="current-password"
@@ -132,7 +137,7 @@ export default function ProfilePage() {
                 onChange={(e) => setPw({ ...pw, currentPassword: e.target.value })}
               />
             </Field>
-            <Field label="Новый пароль" hint="Не менее 8 символов, буква и цифра">
+            <Field label={t('Новый пароль')} hint={t('Не менее 8 символов, буква и цифра')}>
               <input
                 type="password"
                 autoComplete="new-password"
@@ -140,7 +145,7 @@ export default function ProfilePage() {
                 onChange={(e) => setPw({ ...pw, newPassword: e.target.value })}
               />
             </Field>
-            <Field label="Повторите новый пароль">
+            <Field label={t('Повторите новый пароль')}>
               <input
                 type="password"
                 autoComplete="new-password"
@@ -154,7 +159,7 @@ export default function ProfilePage() {
               </div>
             )}
             <button className="btn btn-primary" type="submit" disabled={changePw.isPending}>
-              Изменить пароль
+              {t('Изменить пароль')}
             </button>
           </form>
         </section>

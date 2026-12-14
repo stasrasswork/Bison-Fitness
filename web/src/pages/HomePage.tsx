@@ -2,13 +2,15 @@ import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../api/client';
 import type { Membership, Room, Trainer, Workout, WorkoutType } from '../api/types';
-import { fmtDayLong, fmtMoney, plural } from '../api/format';
+import { fmtDayLong, fmtMoney } from '../api/format';
 import { useAuth, homePathFor } from '../auth/AuthContext';
+import { useI18n } from '../i18n';
 import { Empty, QueryState } from '../components/States';
 import { Seats, timeRange } from '../components/WorkoutParts';
 import { visitsLabel } from './MembershipsCatalogPage';
 
 export default function HomePage() {
+  const { t, plural } = useI18n();
   const { user } = useAuth();
   const from = new Date();
   const to = new Date(from.getTime() + 3 * 24 * 3600 * 1000);
@@ -39,64 +41,68 @@ export default function HomePage() {
     <>
       <section className="hero">
         <div>
-          <h1>Сила стада. Фитнес без компромиссов.</h1>
+          <h1>{t('Сила стада. Фитнес без компромиссов.')}</h1>
           <p className="lead">
-            Bison Fitness - клуб с тренажёрным залом, групповыми программами, йогой и боксом.
-            Смотрите расписание, записывайтесь на занятия и управляйте абонементом онлайн.
+            {t(
+              'Bison Fitness - клуб с тренажёрным залом, групповыми программами, йогой и боксом. Смотрите расписание, записывайтесь на занятия и управляйте абонементом онлайн.',
+            )}
           </p>
           <div className="hero-actions">
             <Link className="btn btn-primary" to="/workouts">
-              Расписание занятий
+              {t('Расписание занятий')}
             </Link>
             {user ? (
               <Link className="btn btn-secondary" to={homePathFor(user.role)}>
-                Мой раздел
+                {t('Мой раздел')}
               </Link>
             ) : (
               <Link className="btn btn-secondary" to="/register">
-                Стать клиентом
+                {t('Стать клиентом')}
               </Link>
             )}
           </div>
         </div>
-        <ul className="hero-stats" aria-label="О клубе">
+        <ul className="hero-stats" aria-label={t('О клубе')}>
           <li>
             <strong>{rooms.data?.length ?? '-'}</strong>
-            <span>{plural(rooms.data?.length ?? 0, 'зал', 'зала', 'залов')}</span>
+            <span>{t(plural(rooms.data?.length ?? 0, 'зал', 'зала', 'залов'))}</span>
           </li>
           <li>
             <strong>{trainers.data?.length ?? '-'}</strong>
-            <span>{plural(trainers.data?.length ?? 0, 'тренер', 'тренера', 'тренеров')}</span>
+            <span>{t(plural(trainers.data?.length ?? 0, 'тренер', 'тренера', 'тренеров'))}</span>
           </li>
           <li>
             <strong>{types.data?.length ?? '-'}</strong>
             <span>
-              {plural(types.data?.length ?? 0, 'направление', 'направления', 'направлений')}
+              {t(plural(types.data?.length ?? 0, 'направление', 'направления', 'направлений'))}
             </span>
           </li>
         </ul>
       </section>
 
       <section className="section">
-        <h2>О клубе</h2>
+        <h2>{t('О клубе')}</h2>
         <div className="grid grid-3">
           <article className="card">
-            <h3>Опытные тренеры</h3>
+            <h3>{t('Опытные тренеры')}</h3>
             <p className="muted">
-              Персональные и групповые занятия под руководством сертифицированных специалистов.
+              {t('Персональные и групповые занятия под руководством сертифицированных специалистов.')}
             </p>
           </article>
           <article className="card">
-            <h3>Гибкие абонементы</h3>
+            <h3>{t('Гибкие абонементы')}</h3>
             <p className="muted">
-              Разовое посещение, месячные и безлимитные абонементы. Можно заморозить на время
-              отпуска.
+              {t(
+                'Разовое посещение, месячные и безлимитные абонементы. Можно заморозить на время отпуска.',
+              )}
             </p>
           </article>
           <article className="card">
-            <h3>Запись онлайн</h3>
+            <h3>{t('Запись онлайн')}</h3>
             <p className="muted">
-              Выбирайте занятие, смотрите свободные места и отменяйте запись за два часа до начала.
+              {t(
+                'Выбирайте занятие, смотрите свободные места и отменяйте запись за два часа до начала.',
+              )}
             </p>
           </article>
         </div>
@@ -104,15 +110,15 @@ export default function HomePage() {
 
       <section className="section">
         <div className="section-head">
-          <h2>Ближайшие занятия со свободными местами</h2>
-          <Link to="/workouts">Всё расписание</Link>
+          <h2>{t('Ближайшие занятия со свободными местами')}</h2>
+          <Link to="/workouts">{t('Всё расписание')}</Link>
         </div>
         <QueryState
           q={workouts}
           isEmpty={(d) => d.items.length === 0}
           empty={
-            <Empty title="Ближайших свободных занятий нет">
-              Загляните в расписание на следующую неделю.
+            <Empty title={t('Ближайших свободных занятий нет')}>
+              {t('Загляните в расписание на следующую неделю.')}
             </Empty>
           }
         >
@@ -138,7 +144,7 @@ export default function HomePage() {
                   </div>
                   <div className="workout-actions">
                     <Link className="btn btn-secondary btn-sm" to={'/workouts/' + w.id}>
-                      Подробнее
+                      {t('Подробнее')}
                     </Link>
                   </div>
                 </li>
@@ -150,8 +156,8 @@ export default function HomePage() {
 
       <section className="section">
         <div className="section-head">
-          <h2>Абонементы</h2>
-          <Link to="/memberships">Весь каталог</Link>
+          <h2>{t('Абонементы')}</h2>
+          <Link to="/memberships">{t('Весь каталог')}</Link>
         </div>
         <QueryState q={plans} isEmpty={(d) => d.length === 0}>
           {(list) => (
@@ -161,7 +167,7 @@ export default function HomePage() {
                   <h3>{m.name}</h3>
                   <p className="plan-price">{fmtMoney(m.price)}</p>
                   <p className="muted small">
-                    {m.durationDays} {plural(m.durationDays, 'день', 'дня', 'дней')} ·{' '}
+                    {m.durationDays} {t(plural(m.durationDays, 'день', 'дня', 'дней'))} ·{' '}
                     {visitsLabel(m)}
                   </p>
                 </article>

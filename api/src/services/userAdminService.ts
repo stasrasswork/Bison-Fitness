@@ -8,7 +8,7 @@ import { membershipRepository } from '../repositories/membershipRepository.js';
 import { toUserDto } from './mappers.js';
 import { newUserCredentials } from './newUserCredentials.js';
 import { toClientMembershipDtos } from './membershipDto.js';
-import { parseDateOnly, toDateOnly, todayUtc } from '../utils/dates.js';
+import { parseDateOnly, parseOptionalDateOnly, toDateOnly, todayUtc } from '../utils/dates.js';
 import { pageResult } from '../utils/pagination.js';
 
 const USER_SORT = {
@@ -18,6 +18,17 @@ const USER_SORT = {
   createdAt: 'createdAt',
 } as const;
 const CLIENT_SORT = { id: 'id', fullName: 'fullName', registeredAt: 'registeredAt' } as const;
+
+function userSearch(search?: string): Prisma.UserWhereInput {
+  if (!search) return {};
+  return {
+    OR: [
+      { email: { contains: search, mode: 'insensitive' } },
+      { fullName: { contains: search, mode: 'insensitive' } },
+    ],
+  };
+}
+
 export type UserSort = keyof typeof USER_SORT;
 export type ClientSort = keyof typeof CLIENT_SORT;
 
@@ -78,14 +89,7 @@ export const userAdminService = {
     const where: Prisma.UserWhereInput = {
       role: q.role,
       isActive: q.isActive,
-      ...(q.search
-        ? {
-            OR: [
-              { email: { contains: q.search, mode: 'insensitive' } },
-              { fullName: { contains: q.search, mode: 'insensitive' } },
-            ],
-          }
-        : {}),
+      ...userSearch(q.search),
     };
     const { items, total } = await userRepository.list(
       where,
@@ -165,14 +169,7 @@ export const userAdminService = {
     const where: Prisma.ClientWhereInput = {
       user: {
         isActive: q.isActive,
-        ...(q.search
-          ? {
-              OR: [
-                { email: { contains: q.search, mode: 'insensitive' } },
-                { fullName: { contains: q.search, mode: 'insensitive' } },
-              ],
-            }
-          : {}),
+        ...userSearch(q.search),
       },
     };
     if (q.churned !== undefined) {
@@ -244,12 +241,7 @@ export const userAdminService = {
     await prisma.client.update({
       where: { id },
       data: {
-        birthDate:
-          input.birthDate === undefined
-            ? undefined
-            : input.birthDate === null
-              ? null
-              : parseDateOnly(input.birthDate),
+        birthDate: parseOptionalDateOnly(input.birthDate),
         notes: input.notes,
         user: {
           update: { fullName: input.fullName, phone: input.phone, isActive: input.isActive },
