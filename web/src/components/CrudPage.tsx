@@ -14,7 +14,16 @@ export type FormValues = Record<string, FormValue>;
 export interface FieldDef {
   name: string;
   label: string;
-  type: 'text' | 'email' | 'password' | 'number' | 'textarea' | 'checkbox' | 'select' | 'multi';
+  type:
+    | 'text'
+    | 'email'
+    | 'password'
+    | 'number'
+    | 'date'
+    | 'textarea'
+    | 'checkbox'
+    | 'select'
+    | 'multi';
   required?: boolean;
   options?: { value: string; label: string }[];
   hint?: string;
@@ -38,6 +47,8 @@ export interface CrudConfig<T extends { id: number }> {
   rowName: (row: T) => string;
   paged?: boolean;
   searchable?: boolean;
+  /** Label of the search box (Russian source text). */
+  searchLabel?: string;
   roleFilter?: { value: string; label: string }[];
   extraKey?: unknown;
   rowExtra?: (row: T) => ReactNode;
@@ -110,7 +121,8 @@ function CrudForm<T extends { id: number }>({
     onError: (e) => {
       if (e instanceof ApiError && e.code === 'VALIDATION_ERROR' && Array.isArray(e.details)) {
         const fe: Record<string, string> = {};
-        for (const d of e.details as { path: string; message: string }[]) fe[d.path] = tr(d.message);
+        for (const d of e.details as { path: string; message: string }[])
+          fe[d.path] = tr(d.message);
         setErrors(fe);
         setError(tr('Проверьте заполнение полей формы'));
       } else setError(errorText(e));
@@ -354,7 +366,7 @@ export function CrudPage<T extends { id: number }>({ cfg }: { cfg: CrudConfig<T>
         <section className="filters">
           {cfg.searchable && (
             <label>
-              <span className="field-label">{t('Поиск по ФИО или e-mail')}</span>
+              <span className="field-label">{t(cfg.searchLabel ?? 'Поиск по ФИО или e-mail')}</span>
               <input
                 type="search"
                 value={search}
@@ -391,9 +403,7 @@ export function CrudPage<T extends { id: number }>({ cfg }: { cfg: CrudConfig<T>
         q={q}
         isEmpty={(d) => d.rows.length === 0}
         empty={
-          <Empty title={t('Записей нет')}>
-            {t('Нажмите «Добавить», чтобы создать первую.')}
-          </Empty>
+          <Empty title={t('Записей нет')}>{t('Нажмите «Добавить», чтобы создать первую.')}</Empty>
         }
       >
         {(d) => (
@@ -424,9 +434,12 @@ export function CrudPage<T extends { id: number }>({ cfg }: { cfg: CrudConfig<T>
       {deleting && (
         <ConfirmModal
           title={t('Удаление')}
-          text={t('Удалить «{name}»? Если на запись есть ссылки, вместо удаления используйте отключение.', {
-            name: cfg.rowName(deleting),
-          })}
+          text={t(
+            'Удалить «{name}»? Если на запись есть ссылки, вместо удаления используйте отключение.',
+            {
+              name: cfg.rowName(deleting),
+            },
+          )}
           confirmLabel={t('Удалить')}
           danger
           busy={remove.isPending}

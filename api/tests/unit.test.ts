@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
   isoWeekLabel,
+  isCalendarDate,
   weekRange,
   parseDateOnly,
   minskDateOf,
   addDays,
 } from '../src/utils/dates.js';
+import { normalizeEmail } from '../src/utils/email.js';
 import { csvCell, toCsv } from '../src/utils/csv.js';
 import { AppError, mapDbError } from '../src/errors.js';
 import { scheduleKey, dashKey } from '../src/cache/invalidation.js';
@@ -113,5 +115,43 @@ describe('Модульные тесты: даты, CSV, ошибки, ключи
       ]),
     );
     expect(spec.components.schemas.Error).toBeDefined();
+  });
+});
+
+describe('Модульные тесты: календарные даты и e-mail', () => {
+  it('календарная дата: отклоняет несуществующие дни и месяцы', () => {
+    expect(isCalendarDate('2026-02-28')).toBe(true);
+    expect(isCalendarDate('2028-02-29')).toBe(true);
+    expect(isCalendarDate('2026-02-29')).toBe(false);
+    expect(isCalendarDate('2026-02-31')).toBe(false);
+    expect(isCalendarDate('2026-13-01')).toBe(false);
+    expect(isCalendarDate('2026-1-01')).toBe(false);
+    expect(isCalendarDate('2026-02-01T00:00')).toBe(false);
+  });
+
+  it('e-mail: нормализация (пробелы, регистр, IDN в punycode)', () => {
+    expect(normalizeEmail('  Ivan.Petrov@Example.COM ')).toBe('ivan.petrov@example.com');
+    expect(normalizeEmail('ivan@Пример.РФ')).toBe('ivan@xn--e1afmkfd.xn--p1ai');
+    expect(normalizeEmail('a+tag@sub.mail.example.by')).toBe('a+tag@sub.mail.example.by');
+  });
+
+  it('e-mail: отклоняет заголовочные инъекции и неверные адреса', () => {
+    const bad = [
+      '',
+      'no-at-sign',
+      '@example.com',
+      'a@',
+      'a b@example.com',
+      'a@example.com\r\nBcc: x@evil.test',
+      'a@example.com\nBcc: x@evil.test',
+      'a..b@example.com',
+      '.a@example.com',
+      'a@example',
+      'a@-bad.com',
+      'иван@example.com',
+      `${'a'.repeat(65)}@example.com`,
+      `a@${'b'.repeat(64)}.com`,
+    ];
+    for (const value of bad) expect(normalizeEmail(value), JSON.stringify(value)).toBeNull();
   });
 });

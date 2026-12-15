@@ -17,6 +17,9 @@ import {
   type AuthResponse,
 } from '../api/client';
 import type { Role, User } from '../api/types';
+import { getLang } from '../i18n';
+
+export type Portal = 'client' | 'staff';
 
 interface RegisterData {
   email: string;
@@ -28,7 +31,7 @@ interface RegisterData {
 interface AuthState {
   user: User | null;
   loading: boolean;
-  login: (email: string, password: string) => Promise<User>;
+  login: (email: string, password: string, portal?: Portal) => Promise<User>;
   register: (data: RegisterData) => Promise<User>;
   logout: () => Promise<void>;
   setUser: (user: User) => void;
@@ -77,21 +80,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   const login = useCallback(
-    async (email: string, password: string) =>
-      applyAuth(await api.post<AuthResponse>('/auth/login', { email, password }, false)),
+    async (email: string, password: string, portal?: Portal) =>
+      applyAuth(await api.post<AuthResponse>('/auth/login', { email, password, portal }, false)),
     [applyAuth],
   );
   const register = useCallback(
     async (data: RegisterData) =>
-      applyAuth(await api.post<AuthResponse>('/auth/register', data, false)),
+      applyAuth(
+        await api.post<AuthResponse>('/auth/register', { ...data, locale: getLang() }, false),
+      ),
     [applyAuth],
   );
   const logout = useCallback(async () => {
     const refreshToken = getStoredRefresh();
     try {
       await api.post('/auth/logout', { refreshToken }, false);
-    } catch {
-    }
+    } catch {}
     storeTokens(null, null);
     queryClient.clear();
     setUser(null);
@@ -116,11 +120,15 @@ const PROTECTED_SECTIONS: { prefix: string; roles: Role[] }[] = [
   { prefix: '/admin', roles: ['ADMIN'] },
   { prefix: '/analytics', roles: ['ADMIN', 'MANAGER'] },
   { prefix: '/settings', roles: ['MANAGER'] },
+  { prefix: '/manager', roles: ['MANAGER'] },
   { prefix: '/profile', roles: ['TRAINER', 'ADMIN', 'MANAGER'] },
 ];
 
+const PUBLIC_PATHS = ['/admin/login'];
+
 export function canAccessPath(path: string, role: Role): boolean {
   const pathname = path.split(/[?#]/)[0];
+  if (PUBLIC_PATHS.includes(pathname)) return false;
   const section = PROTECTED_SECTIONS.find(
     (s) => pathname === s.prefix || pathname.startsWith(s.prefix + '/'),
   );

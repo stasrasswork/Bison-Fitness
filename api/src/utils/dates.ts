@@ -13,6 +13,13 @@ export function parseDateOnly(s: string): Date {
   return new Date(`${s}T00:00:00.000Z`);
 }
 
+/** True only for a real calendar date written as YYYY-MM-DD (rejects 2026-02-31 and similar). */
+export function isCalendarDate(s: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
+  const d = parseDateOnly(s);
+  return !Number.isNaN(d.getTime()) && toDateOnly(d) === s;
+}
+
 /** undefined — не менять поле, null — очистить, строка — разобрать как дату. */
 export function parseOptionalDateOnly(s: string | null | undefined): Date | null | undefined {
   if (s === undefined) return undefined;

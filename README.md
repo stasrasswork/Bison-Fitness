@@ -8,8 +8,14 @@ Features:
 - memberships: purchase, renewal, cancellation, freezing;
 - attendance and payment tracking (with refunds);
 - reference data: services, rooms, workout types, trainers, users, club settings;
-- analytics for the manager: room and trainer load, client churn, sales, attendance; each report can be exported to CSV;
-- personal cabinets for clients and trainers.
+- analytics for the manager: room and trainer load, client churn, sales, attendance, orders and discounts; each report can be exported to CSV and to a designed PDF (KPI tiles, bar/line/donut charts, heat map, tables, conclusions);
+- personal cabinets for clients and trainers;
+- shopping cart: several memberships per order, quantity, promo codes, loyalty discount, payment in BYN/USD/EUR/RUB at NBRB rates (fixed in the order), order history with PDF receipts, refunds by the administrator;
+- promo code management (percent or fixed amount, validity period, minimum amount, usage limit) with search, sorting and pagination like every other list;
+- real e-mail over SMTP: registration, password change (by the user or an administrator), password reset link, order receipt (PDF attached), refund notice; every letter is recorded in the e-mail log;
+- separate sign-in pages for clients/trainers (`/login`) and staff (`/admin/login`);
+- data protection: bcrypt, sign-in lockout after N failed attempts, single-use hashed reset tokens, all sessions revoked on password change, audit log, `Cache-Control: no-store` for personal data, DB CHECK constraints;
+- multilingual interface (Russian/English); the language is stored in the account and also used for e-mails and PDF documents.
 
 ## Stack
 
@@ -95,10 +101,48 @@ Variables are set in `.env` in the root (sample: `.env.example`). Default values
 | `CRON_ENABLED`                                        | `true`                                          | background jobs (subscription expiry, completion of freezes) |
 | `LOG_LEVEL`                                           | `info`                                          | log level                                                    |
 | `SEED`                                                | `true`                                          | load demo data on startup                                    |
+| `APP_URL`                                             | `http://localhost`                              | site address used in e-mail links                            |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`               | `mailpit`, `1025`, `false`                      | SMTP server; in compose the local Mailpit catches all letters |
+| `SMTP_REQUIRE_TLS`                                    | `false`                                         | require STARTTLS (empty: required unless `SMTP_SECURE=true`) |
+| `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM`                 | empty, empty, `Bison Fitness <no-reply@…>`      | SMTP credentials and sender                                  |
+| `MAIL_REPLY_TO`                                       | empty                                           | optional Reply-To address                                    |
+| `MAILPIT_SMTP_PORT`, `MAILPIT_UI_PORT`                | `1025`, `8025`                                  | host ports of the local mail catcher                         |
+| `CURRENCY_SYNC`                                       | `true`                                          | load NBRB exchange rates at start and daily                  |
 
 Additionally, variables that are not in `docker-compose.yml` and `.env.example`:
 
 - `COOKIE_SECURE` (read in `api/src/config/env.ts`, disabled by default). A refresh-token cookie without the Secure flag is sent over HTTP, so a production deployment needs HTTPS and this flag enabled. To set it in the container, add the variable to the `api.environment` section of `docker-compose.yml`.
+
+## Почта (SMTP): отправка на любой адрес
+
+По умолчанию `docker compose up` поднимает **Mailpit** — локальный перехватчик писем: все письма попадают в него и видны на http://localhost:8025, наружу ничего не уходит.
+
+Чтобы письма уходили на реальные адреса, укажите SMTP-сервер в корневом `.env` (образец — `.env.example`):
+
+```
+SMTP_HOST=smtp.gmail.com        # SMTP-сервер провайдера
+SMTP_PORT=465                   # 465 — SSL; 587 — STARTTLS
+SMTP_SECURE=true                # true для порта 465; false для 587
+SMTP_REQUIRE_TLS=               # пусто: для 587 STARTTLS обязателен
+SMTP_USER=you@gmail.com         # полный адрес ящика
+SMTP_PASS=xxxxxxxxxxxxxxxx      # пароль приложения, не пароль от ящика
+MAIL_FROM=Bison Fitness <you@gmail.com>
+MAIL_REPLY_TO=                  # необязательно: куда направлять ответы
+APP_URL=http://localhost        # адрес сайта, он попадает в ссылки из писем
+```
+
+Затем примените настройки: `docker compose up -d api` (пересоздаётся только контейнер API, пересборка не нужна).
+
+- **Gmail:** включите двухэтапную аутентификацию и создайте пароль приложения (Аккаунт Google → Безопасность → Пароли приложений). Яндекс и Mail.ru: `smtp.yandex.ru` / `smtp.mail.ru`, порт 465, `SMTP_SECURE=true`, тоже пароль приложения.
+- **Порт 587 (STARTTLS):** `SMTP_SECURE=false`, `SMTP_REQUIRE_TLS=true` (или оставьте поле пустым).
+- **Получатели:** ограничений в коде нет, письма уходят на любой корректный адрес, в том числе с кириллическим доменом (он кодируется в punycode). Адрес приводится к нижнему регистру и проверяется, символы перевода строки и пробелы отклоняются.
+- **Отправитель:** `MAIL_FROM` должен быть адресом, который провайдер разрешает отправлять (обычно тот же, что `SMTP_USER`).
+- **Значения с пробелами или `#`** заключайте в кавычки. Пароль Gmail можно вводить без пробелов.
+- Временные сбои (ответы 4xx, обрыв связи) повторяются дважды. Каждая попытка записывается в журнал писем со статусом `SENT`, `FAILED` или `SKIPPED`.
+
+Проверка: в разделе **Безопасность → Письма** нажмите «Отправить тестовое письмо себе» (адрес администратора должен быть настоящим; его меняют на странице пользователей). Или зарегистрируйте клиента на свой адрес: придёт письмо «Добро пожаловать в Bison Fitness».
+
+Без `SMTP_HOST` (запуск API вне docker compose) письма не отправляются, а только записываются в журнал со статусом `SKIPPED`. Демо-учётки используют адреса `@bison.fit`, письма на них доставить нельзя.
 
 ## Tests
 
@@ -111,7 +155,7 @@ docker run -d --name bison-test-redis -p 6380:6379 redis:7-alpine
 cd api
 cp .env.example .env
 npm ci
-npm test       # Vitest: 96 tests (business rules, API by role, races, DB, cache, security)
+npm test       # Vitest: 125 tests (business rules, API by role, races, DB, cache, security, cart/orders/e-mail/PDF)
 npm run lint   # type check (tsc with tsconfig.check.json)
 ```
 
@@ -139,7 +183,8 @@ To refill the demo data without recreating the DB: `docker compose exec api node
 ## Demo mode
 
 - Payment is a demo: card data is not requested or stored. The result (success or failure) is set in the request, and the payment is saved with status `PAID` or `FAILED`.
-- Notifications (e-mail, SMS, push) are not sent.
+- E-mails are sent only when SMTP is configured (see «E-mail»); SMS and push notifications are not sent.
+- Exchange rates come from the NBRB API; if it is unreachable, the last saved (or initial) rates are used and can be edited in Settings.
 - Club time zone: `Europe/Minsk`. Demo data dates are calculated from the day the seed runs.
 
 ## Repository structure
@@ -148,9 +193,9 @@ To refill the demo data without recreating the DB: `docker compose exec api node
 docker-compose.yml   services postgres, redis, api, web
 .env.example         variables for docker compose
 api/                 backend
-  src/               app, server; controllers, services, repositories, routes, middleware, cache, jobs, config, docs (OpenAPI), utils
+  src/               app, server; controllers, services (incl. mail/), repositories, routes, middleware, cache, jobs, config, docs (OpenAPI), pdf (PDF reports and receipts), i18n (server texts), utils
   prisma/            schema.prisma, SQL migrations (migrations/), seed.ts
-  tests/             Vitest: api, rules, security, race, db, cache, unit
+  tests/             Vitest: api, rules, security, race, db, cache, unit, shop
   scripts/           bench-cache.ts (cache benchmark), explain.ts (EXPLAIN for analytical queries)
   docker-entrypoint.sh  migrations, seed (when SEED=true), server start
   Dockerfile

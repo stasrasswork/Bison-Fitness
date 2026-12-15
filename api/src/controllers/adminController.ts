@@ -1,5 +1,7 @@
 import type { Request, Response } from 'express';
 import { z } from 'zod';
+import { isCalendarDate } from '../utils/dates.js';
+import { emailSchema } from '../utils/email.js';
 import { userAdminService } from '../services/userAdminService.js';
 import { settingsService } from '../services/settingsService.js';
 import { parse } from '../middleware/validate.js';
@@ -7,7 +9,7 @@ import { boolParam, orderSchema, paginationSchema } from '../utils/pagination.js
 
 const idParam = z.object({ id: z.coerce.number().int().positive() });
 const keyParam = z.object({ key: z.string().min(1).max(64) });
-const email = z.string().trim().email().max(255);
+const email = emailSchema;
 const password = z
   .string()
   .min(8)
@@ -16,7 +18,10 @@ const password = z
   .regex(/\d/, 'Пароль должен содержать цифру');
 const fullName = z.string().trim().min(2).max(150);
 const phone = z.string().trim().max(30).nullable().optional();
-const dateOnly = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Ожидается дата YYYY-MM-DD');
+const dateOnly = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, 'Ожидается дата YYYY-MM-DD')
+  .refine(isCalendarDate, 'Некорректная дата');
 
 const userList = paginationSchema.extend({
   role: z.enum(['CLIENT', 'TRAINER', 'ADMIN', 'MANAGER']).optional(),

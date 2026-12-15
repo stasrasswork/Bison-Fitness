@@ -38,7 +38,10 @@ export const userRepository = {
   },
 
   updatePassword: (id: number, passwordHash: string) =>
-    prisma.user.update({ where: { id }, data: { passwordHash } }),
+    prisma.user.update({
+      where: { id },
+      data: { passwordHash, passwordChangedAt: new Date(), failedLoginCount: 0, lockedUntil: null },
+    }),
 
   list: async (
     where: Prisma.UserWhereInput,

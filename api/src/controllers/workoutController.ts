@@ -3,14 +3,14 @@ import { z } from 'zod';
 import { workoutService } from '../services/workoutService.js';
 import { parse } from '../middleware/validate.js';
 import { boolParam, paginationSchema } from '../utils/pagination.js';
-import { addDays, todayUtc, minskDayStart } from '../utils/dates.js';
+import { addDays, isCalendarDate, todayUtc, minskDayStart } from '../utils/dates.js';
 import { unprocessable } from '../errors.js';
 
 const idParam = z.object({ id: z.coerce.number().int().positive() });
 const dateOnly = z
   .string()
   .regex(/^\d{4}-\d{2}-\d{2}$/, 'Ожидается дата YYYY-MM-DD')
-  .refine((s) => !Number.isNaN(Date.parse(s)), 'Некорректная дата');
+  .refine(isCalendarDate, 'Некорректная дата');
 const instant = z.iso.datetime({ offset: true }).transform((s) => new Date(s));
 const posInt = z.coerce.number().int().positive();
 

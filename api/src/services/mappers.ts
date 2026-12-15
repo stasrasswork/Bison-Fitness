@@ -9,6 +9,7 @@ export function toUserDto(u: UserWithProfiles) {
     phone: u.phone,
     isActive: u.isActive,
     createdAt: u.createdAt,
+    locale: u.locale,
     clientId: u.client?.id ?? null,
     trainerId: u.trainer?.id ?? null,
   };

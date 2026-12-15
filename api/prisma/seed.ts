@@ -563,7 +563,14 @@ const CLIENT_SCENARIOS: ClientScenario[] = [
 ];
 
 const TABLES = [
+  'audit_log',
+  'email_log',
+  'password_reset_tokens',
+  'cart_items',
+  'order_items',
   'payments',
+  'orders',
+  'discounts',
   'freezes',
   'visits',
   'bookings',
@@ -1170,6 +1177,218 @@ async function createFutureBookings(
   }
 }
 
+const DISCOUNTS = [
+  {
+    code: 'WELCOME10',
+    description: 'Скидка 10% на первую покупку',
+    type: 'PERCENT',
+    value: 10,
+    maxUses: 500,
+  },
+  {
+    code: 'BISON20',
+    description: '20 BYN при заказе от 150 BYN',
+    type: 'FIXED',
+    value: 20,
+    minAmount: 150,
+  },
+  {
+    code: 'VIP15',
+    description: 'Скидка 15% для партнёров клуба',
+    type: 'PERCENT',
+    value: 15,
+    maxUses: 40,
+  },
+  {
+    code: 'AUTUMN25',
+    description: 'Осенняя акция 25%',
+    type: 'PERCENT',
+    value: 25,
+    fromDay: -90,
+    toDay: -45,
+  },
+  {
+    code: 'BLACKFRIDAY',
+    description: 'Чёрная пятница (отключён)',
+    type: 'PERCENT',
+    value: 30,
+    isActive: false,
+  },
+] as const;
+
+/**
+ * Orders, promo codes and carts. Membership payments become orders (some with a promo
+ * code or paid in a foreign currency), plus several declined payments and open carts.
+ */
+async function createShopData() {
+  const rnd = createRandom(4242);
+  const discounts = new Map<
+    string,
+    { id: number; type: string; value: number; minAmount: number; from?: number; to?: number }
+  >();
+  for (const d of DISCOUNTS) {
+    const row = await prisma.discount.create({
+      data: {
+        code: d.code,
+        description: d.description,
+        type: d.type,
+        value: d.value,
+        minAmount: 'minAmount' in d ? d.minAmount : 0,
+        maxUses: 'maxUses' in d ? d.maxUses : null,
+        validFrom: 'fromDay' in d ? daysFromToday(d.fromDay) : null,
+        validTo: 'toDay' in d ? daysFromToday(d.toDay) : null,
+        isActive: 'isActive' in d ? d.isActive : true,
+        createdAt: daysFromToday(-120),
+      },
+    });
+    discounts.set(d.code, {
+      id: row.id,
+      type: d.type,
+      value: d.value,
+      minAmount: 'minAmount' in d ? d.minAmount : 0,
+      from: 'fromDay' in d ? todayMs + d.fromDay * DAY : undefined,
+      to: 'toDay' in d ? todayMs + d.toDay * DAY : undefined,
+    });
+  }
+  const rates = new Map(
+    (await prisma.currencyRate.findMany()).map((r) => [r.code as string, Number(r.rate)]),
+  );
+  const currencyFor = () => {
+    const x = rnd();
+    return x < 0.7 ? 'BYN' : x < 0.85 ? 'USD' : x < 0.95 ? 'EUR' : 'RUB';
+  };
+
+  const payments = await prisma.payment.findMany({
+    where: { clientMembershipId: { not: null }, status: { in: ['PAID', 'REFUNDED'] } },
+    include: { clientMembership: { include: { membership: true } } },
+    orderBy: { id: 'asc' },
+  });
+  let orders = 0;
+  for (const p of payments) {
+    const plan = p.clientMembership!.membership;
+    const subtotal = Math.round(Number(plan.price) * 100);
+    const when = (p.paidAt ?? p.createdAt).getTime();
+    let promoCode: string | null = null;
+    let promo = 0;
+    if (rnd() < 0.35) {
+      const options = [...discounts.entries()].filter(
+        ([code, d]) =>
+          code !== 'BLACKFRIDAY' &&
+          subtotal >= d.minAmount * 100 &&
+          (d.from === undefined || when >= d.from) &&
+          (d.to === undefined || when <= d.to + DAY),
+      );
+      if (options.length > 0) {
+        const [code, d] = options[Math.floor(rnd() * options.length)];
+        promoCode = code;
+        promo =
+          d.type === 'PERCENT'
+            ? Math.round((subtotal * d.value) / 100)
+            : Math.min(d.value * 100, subtotal);
+        await prisma.discount.update({
+          where: { id: d.id },
+          data: { usedCount: { increment: 1 } },
+        });
+      }
+    }
+    const total = subtotal - promo;
+    // Cash and transfers at the front desk are always in BYN.
+    const currency = p.method === 'CARD_DEMO' ? currencyFor() : 'BYN';
+    const rate = rates.get(currency) ?? 1;
+    const order = await prisma.order.create({
+      data: {
+        clientId: p.clientId,
+        status: p.status === 'REFUNDED' ? 'REFUNDED' : 'PAID',
+        subtotal: subtotal / 100,
+        promoDiscount: promo / 100,
+        total: total / 100,
+        discountId: promoCode ? discounts.get(promoCode)!.id : null,
+        promoCode,
+        currency,
+        exchangeRate: rate,
+        totalInCurrency: Math.round(total / rate) / 100,
+        createdAt: p.createdAt,
+        paidAt: p.paidAt,
+        items: {
+          create: {
+            membershipId: plan.id,
+            name: plan.name,
+            unitPrice: plan.price,
+            quantity: 1,
+            lineTotal: plan.price,
+          },
+        },
+      },
+    });
+    await prisma.payment.update({
+      where: { id: p.id },
+      data: { orderId: order.id, amount: total / 100 },
+    });
+    orders += 1;
+  }
+
+  const clients = await prisma.client.findMany({ select: { id: true }, orderBy: { id: 'asc' } });
+  const plans = await prisma.membership.findMany({
+    where: { isActive: true },
+    orderBy: { id: 'asc' },
+  });
+  for (let i = 0; i < 9; i += 1) {
+    const client = clients[Math.floor(rnd() * clients.length)];
+    const plan = plans[Math.floor(rnd() * plans.length)];
+    const at = new Date(todayMs - Math.floor(rnd() * 60) * DAY + 14 * HOUR);
+    const currency = currencyFor();
+    const rate = rates.get(currency) ?? 1;
+    await prisma.order.create({
+      data: {
+        clientId: client.id,
+        status: 'FAILED',
+        subtotal: plan.price,
+        total: plan.price,
+        currency,
+        exchangeRate: rate,
+        totalInCurrency: Math.round((Number(plan.price) * 100) / rate) / 100,
+        createdAt: at,
+        items: {
+          create: {
+            membershipId: plan.id,
+            name: plan.name,
+            unitPrice: plan.price,
+            quantity: 1,
+            lineTotal: plan.price,
+          },
+        },
+        payments: {
+          create: {
+            clientId: client.id,
+            amount: plan.price,
+            method: 'CARD_DEMO',
+            status: 'FAILED',
+            createdAt: at,
+          },
+        },
+      },
+    });
+  }
+
+  for (let i = 0; i < 6; i += 1) {
+    const client = clients[(i * 7 + 3) % clients.length];
+    const plan = plans[(i * 3) % plans.length];
+    await prisma.cartItem.upsert({
+      where: { clientId_membershipId: { clientId: client.id, membershipId: plan.id } },
+      update: {},
+      create: {
+        clientId: client.id,
+        membershipId: plan.id,
+        quantity: 1 + (i % 2),
+        addedAt: daysFromToday(-i),
+      },
+    });
+  }
+  console.log(
+    `Заказов создано: ${orders} оплаченных/возвращённых и 9 отклонённых; промокодов: ${DISCOUNTS.length}`,
+  );
+}
+
 async function finalizeData(): Promise<number | undefined> {
   await prisma.$executeRaw`UPDATE workouts SET status = 'COMPLETED' WHERE status = 'SCHEDULED' AND end_time < now()`;
   const expired = await prisma.$queryRaw<{ n: number }[]>`SELECT expire_memberships() AS n`;
@@ -1242,6 +1461,7 @@ async function main() {
   const demoSeats = await createDemoSeats(workouts, clients, catalog, counters);
   const demoIds = new Set(demoSeats.map((d) => d.id));
   await createFutureBookings(workouts, clients, catalog, demoIds, counters);
+  await createShopData();
 
   const expiredCount = await finalizeData();
   await printSummary(counters, expiredCount, demoSeats);

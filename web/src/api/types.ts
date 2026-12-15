@@ -8,6 +8,7 @@ export interface User {
   phone: string | null;
   isActive: boolean;
   createdAt: string;
+  locale?: 'ru' | 'en';
 }
 
 export interface Page<T> {
@@ -129,6 +130,7 @@ export interface Payment {
   purpose: 'PURCHASE' | 'RENEWAL';
   createdAt: string;
   paidAt: string | null;
+  orderId?: number | null;
 }
 export interface Setting {
   key: string;
@@ -157,4 +159,116 @@ interface RosterItem {
 export interface Roster {
   workout: Workout;
   items: RosterItem[];
+}
+
+export type Currency = 'BYN' | 'USD' | 'EUR' | 'RUB';
+export interface Rate {
+  code: Currency;
+  rate: number;
+  source: string;
+  updatedAt: string;
+}
+export interface Pricing {
+  subtotal: string;
+  loyaltyPct: number;
+  loyaltyDiscount: string;
+  promoCode: string | null;
+  promoDiscount: string;
+  total: string;
+  currency: Currency;
+  rate: number;
+  totalInCurrency: string;
+  loyaltyLeft: string | null;
+}
+export interface CartItem {
+  membershipId: number;
+  name: string;
+  price: string;
+  durationDays: number;
+  visitsTotal: number | null;
+  quantity: number;
+  lineTotal: string;
+  isActive: boolean;
+  addedAt: string;
+}
+export interface Cart {
+  items: CartItem[];
+  count: number;
+  pricing: Pricing;
+}
+export type OrderStatus = 'PAID' | 'FAILED' | 'REFUNDED';
+export interface Order {
+  id: number;
+  clientId: number;
+  clientName: string;
+  clientEmail: string;
+  status: OrderStatus;
+  subtotal: string;
+  loyaltyDiscount: string;
+  promoDiscount: string;
+  promoCode: string | null;
+  total: string;
+  currency: Currency;
+  exchangeRate: number;
+  totalInCurrency: string;
+  createdAt: string;
+  paidAt: string | null;
+  itemsCount: number;
+  items: {
+    membershipId: number;
+    name: string;
+    unitPrice: string;
+    quantity: number;
+    lineTotal: string;
+  }[];
+  memberships: {
+    id: number;
+    name: string;
+    startDate: string;
+    endDate: string;
+    status: MembershipStatus;
+    paymentId: number;
+    paymentStatus: PaymentStatus;
+    amount: string;
+  }[];
+}
+export interface OrdersPage extends Page<Order> {
+  summary: { total: string; discounts: string };
+}
+export interface Discount {
+  id: number;
+  code: string;
+  description: string | null;
+  type: 'PERCENT' | 'FIXED';
+  value: string;
+  minAmount: string;
+  validFrom: string | null;
+  validTo: string | null;
+  maxUses: number | null;
+  usedCount: number;
+  isActive: boolean;
+  createdAt: string;
+}
+export interface AuditEntry {
+  id: number;
+  createdAt: string;
+  action: string;
+  userId: number | null;
+  userEmail: string | null;
+  userName: string | null;
+  userRole: Role | null;
+  entity: string | null;
+  entityId: number | null;
+  ip: string | null;
+  details: Record<string, unknown> | null;
+}
+export interface EmailLogRow {
+  id: number;
+  toEmail: string;
+  subject: string;
+  template: string;
+  status: 'SENT' | 'FAILED' | 'SKIPPED';
+  messageId: string | null;
+  error: string | null;
+  createdAt: string;
 }

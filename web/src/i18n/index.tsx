@@ -2,13 +2,21 @@ import { useSyncExternalStore } from 'react';
 import { EN_CORE } from './dict/core';
 import { EN_ADMIN } from './dict/admin';
 import { EN_CABINET } from './dict/cabinet';
+import { EN_SHOP } from './dict/shop';
+import { EN_API } from './dict/api';
 
 export type Lang = 'ru' | 'en';
 
 export const LANGS: Lang[] = ['ru', 'en'];
 const STORAGE_KEY = 'bf-lang';
 
-const EN: Record<string, string> = { ...EN_CORE, ...EN_ADMIN, ...EN_CABINET };
+const EN: Record<string, string> = {
+  ...EN_CORE,
+  ...EN_ADMIN,
+  ...EN_CABINET,
+  ...EN_SHOP,
+  ...EN_API,
+};
 
 function readInitial(): Lang {
   try {

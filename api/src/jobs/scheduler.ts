@@ -4,6 +4,8 @@ import { logger } from '../config/logger.js';
 import { workoutService } from '../services/workoutService.js';
 import { invalidateDashboards } from '../cache/invalidation.js';
 import { addDays, minskDateOf, toDateOnly } from '../utils/dates.js';
+import { env } from '../config/env.js';
+import { currencyService } from '../services/currencyService.js';
 
 export async function expireMembershipsJob(): Promise<{
   completedFreezes: number;
@@ -47,5 +49,17 @@ export function startScheduler(): Array<{ stop: () => void }> {
       }),
     ),
     cron.schedule('*/1 * * * *', run('warm-schedule', warmScheduleCache)),
+    ...(env.CURRENCY_SYNC
+      ? [
+          // The National Bank publishes the next day's rates in the afternoon.
+          cron.schedule(
+            '15 0,12,16 * * *',
+            run('currency-rates', () => currencyService.refreshFromNbrb()),
+            {
+              timezone: 'Europe/Minsk',
+            },
+          ),
+        ]
+      : []),
   ];
 }

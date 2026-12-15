@@ -1,10 +1,12 @@
 import type { Request, Response } from 'express';
 import { z } from 'zod';
+import { isCalendarDate } from '../utils/dates.js';
 import { clientMembershipService } from '../services/clientMembershipService.js';
 import { freezeService } from '../services/freezeService.js';
 import { bookingService } from '../services/bookingService.js';
 import { visitService } from '../services/visitService.js';
 import { paymentService, type PaymentSort } from '../services/paymentService.js';
+import { orderService } from '../services/orderService.js';
 import { parse } from '../middleware/validate.js';
 import { orderSchema, paginationSchema } from '../utils/pagination.js';
 import { forbidden } from '../errors.js';
@@ -17,7 +19,7 @@ const workoutClient = z.object({ workoutId: posInt, clientId: posInt });
 const dateOnly = z
   .string()
   .regex(/^\d{4}-\d{2}-\d{2}$/, 'Ожидается дата YYYY-MM-DD')
-  .refine((s) => !Number.isNaN(Date.parse(s)), 'Некорректная дата');
+  .refine(isCalendarDate, 'Некорректная дата');
 const instant = z.iso.datetime({ offset: true }).transform((s) => new Date(s));
 const msStatus = z.enum(['ACTIVE', 'FROZEN', 'EXPIRED', 'CANCELLED']);
 
@@ -234,6 +236,13 @@ export const clientOpsController = {
     res.status(201).json(await paymentService.createManual(parse(manualPayment, req.body)));
   },
   async refundPayment(req: Request, res: Response) {
-    res.json(await paymentService.refund(parse(idParam, req.params).id));
+    const payment = await paymentService.refund(parse(idParam, req.params).id);
+    // The payment may be the last paid one of its order: then the order is refunded too.
+    // (A refund through /orders/:id/refund sends its own letter and does not come here.)
+    if (payment.orderId) {
+      const order = await orderService.get(payment.orderId);
+      if (order.status === 'REFUNDED') orderService.notifyRefunded(order.id);
+    }
+    res.json(payment);
   },
 };

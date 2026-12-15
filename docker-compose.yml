@@ -30,6 +30,16 @@ services:
       timeout: 3s
       retries: 12
 
+  # Local mail catcher: accepts every letter over SMTP and shows it in the web UI
+  # (http://localhost:8025). For real delivery set SMTP_* in .env (see .env.example).
+  mailpit:
+    image: axllent/mailpit:v1.27
+    container_name: bison-fitness-mailpit
+    restart: unless-stopped
+    ports:
+      - '${MAILPIT_SMTP_PORT:-1025}:1025'
+      - '${MAILPIT_UI_PORT:-8025}:8025'
+
   api:
     build: ./api
     container_name: bison-fitness-api
@@ -39,6 +49,8 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+      mailpit:
+        condition: service_started
     environment:
       NODE_ENV: production
       PORT: 3000
@@ -55,6 +67,16 @@ services:
       CRON_ENABLED: ${CRON_ENABLED:-true}
       LOG_LEVEL: ${LOG_LEVEL:-info}
       SEED: ${SEED:-true}
+      APP_URL: ${APP_URL:-http://localhost}
+      SMTP_HOST: ${SMTP_HOST:-mailpit}
+      SMTP_PORT: ${SMTP_PORT:-1025}
+      SMTP_SECURE: ${SMTP_SECURE:-false}
+      SMTP_REQUIRE_TLS: ${SMTP_REQUIRE_TLS:-false}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+      MAIL_FROM: ${MAIL_FROM:-Bison Fitness <no-reply@bison.fit>}
+      MAIL_REPLY_TO: ${MAIL_REPLY_TO:-}
+      CURRENCY_SYNC: ${CURRENCY_SYNC:-true}
 
   web:
     build: ./web

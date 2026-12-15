@@ -61,12 +61,14 @@ async function apiGet(token, p) {
   return res.json();
 }
 
+// Staff (admin, manager) have their own sign-in page; the client portal refuses them.
+const isStaff = (email) => /^(admin|manager)@/.test(email);
 async function login(page, email) {
-  await page.goto(BASE + '/login');
+  await page.goto(BASE + (isStaff(email) ? '/admin/login' : '/login'));
   await page.getByLabel('E-mail').fill(email);
   await page.getByLabel('Пароль', { exact: true }).fill(PASSWORD);
   await page.getByRole('button', { name: 'Войти', exact: true }).click();
-  await page.waitForURL((u) => !u.pathname.startsWith('/login'));
+  await page.waitForURL((u) => !/^\/(admin\/)?login/.test(u.pathname));
 }
 async function logout(page) {
   const burger = page.getByRole('button', { name: /Открыть меню/ });
@@ -569,7 +571,7 @@ const newCtx = (viewport = DESKTOP) =>
     for (const [slug, name, marker] of [
       ['hall-load', '45-analytics-hall-load', 'Тепловая карта'],
       ['trainer-load', '46-analytics-trainers', 'по тренерам'],
-      ['churn', '47-analytics-churn', 'Динамика churn rate'],
+      ['churn', '47-analytics-churn', 'Динамика доли оттока по месяцам'],
       ['sales', '48-analytics-sales', 'Выручка по периодам'],
       ['attendance', '49-analytics-attendance', 'Посещения по периодам'],
     ]) {

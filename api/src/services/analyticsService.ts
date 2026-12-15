@@ -230,7 +230,79 @@ async function summaryData(r: RangeParams, asOf: string) {
   };
 }
 
+async function ordersData(r: RangeParams, unit: GroupUnit) {
+  const p = period(r);
+  const [t, series, byCurrency, promos, topItems, carts] = await Promise.all([
+    repo.orderTotals(p),
+    repo.orderSeries(p, unit),
+    repo.ordersByCurrency(p),
+    repo.promoUsage(p),
+    repo.topOrderItems(p),
+    repo.cartStats(),
+  ]);
+  const round = (n: number) => Math.round(n * 100) / 100;
+  return {
+    from: r.from,
+    to: r.to,
+    totals: {
+      paidOrders: t.paid,
+      failedOrders: t.failed,
+      refundedOrders: t.refunded,
+      conversionPct: pct(t.paid + t.refunded, t.paid + t.refunded + t.failed),
+      revenue: round(t.revenue),
+      subtotal: round(t.subtotal),
+      loyaltyDiscount: round(t.loyalty),
+      promoDiscount: round(t.promo),
+      discountSharePct: pct(t.loyalty + t.promo, t.subtotal),
+      avgCheck: t.paid > 0 ? round(t.revenue / t.paid) : 0,
+      itemsSold: t.items,
+      buyers: t.buyers,
+    },
+    series: series.map((s) => ({
+      period: s.period,
+      paid: s.paid,
+      failed: s.failed,
+      revenue: round(s.revenue),
+      discounts: round(s.discounts),
+    })),
+    byCurrency: byCurrency.map((c) => ({
+      currency: c.currency,
+      orders: c.orders,
+      revenue: round(c.revenue),
+      amount: round(c.amount),
+    })),
+    promoCodes: promos.map((x) => ({
+      code: x.code,
+      uses: x.uses,
+      discount: round(x.discount),
+      revenue: round(x.revenue),
+    })),
+    topItems: topItems.map((x) => ({
+      name: x.name,
+      quantity: x.quantity,
+      revenue: round(x.revenue),
+    })),
+    carts: {
+      openCarts: carts.carts,
+      units: carts.units,
+      value: round(carts.value),
+      top: carts.top,
+    },
+  };
+}
+
+export type OrdersAnalytics = Awaited<ReturnType<typeof ordersData>>;
+export type SalesAnalytics = Awaited<ReturnType<typeof salesData>>;
+export type AttendanceAnalytics = Awaited<ReturnType<typeof attendanceData>>;
+export type HallLoadAnalytics = Awaited<ReturnType<typeof hallLoadData>>;
+export type TrainerLoadAnalytics = Awaited<ReturnType<typeof trainerLoadData>>;
+export type ChurnAnalytics = Awaited<ReturnType<typeof churnData>>;
+export type SummaryAnalytics = Awaited<ReturnType<typeof summaryData>>;
+
 export const analyticsService = {
+  orders: (r: RangeParams, unit: GroupUnit) =>
+    wrap(dashKey('orders', r.from, r.to, unit), TTL.dashboard, () => ordersData(r, unit)),
+
   hallLoad: (
     r: RangeParams,
     roomId?: number,
@@ -263,6 +335,12 @@ async function wrap<T>(key: string, ttl: number, loader: () => Promise<T>): Prom
 }
 
 export const csvBuilders = {
+  orders(d: OrdersAnalytics): string {
+    return toCsv(
+      ['period', 'paidOrders', 'failedOrders', 'revenue', 'discounts'],
+      d.series.map((s) => [s.period, s.paid, s.failed, s.revenue, s.discounts]),
+    );
+  },
   hallLoad(d: Awaited<ReturnType<typeof hallLoadData>>, roomNames: Map<number, string>): string {
     return toCsv(
       ['room', 'day', 'hour', 'bookedSeats', 'totalCapacity', 'loadPct'],

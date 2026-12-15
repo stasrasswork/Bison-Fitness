@@ -17,6 +17,7 @@ import { getRedis, initRedis, redisStatus } from '../src/cache/redis.js';
 import { env } from '../src/config/env.js';
 import { cached } from '../src/cache/cache.js';
 import { weekLabelOf } from '../src/cache/invalidation.js';
+import { minskDateOf, toDateOnly } from '../src/utils/dates.js';
 
 let adminU: TestUser;
 let serviceId: number;
@@ -30,8 +31,10 @@ afterAll(async () => {
   await closeRedis();
 });
 
+// The API reads «week» as a Minsk calendar date: a UTC date would fall into another ISO week
+// for workouts that start between 21:00 and 24:00 UTC.
 const weekQuery = (w: { startTime: Date; trainerId: number }) =>
-  `/api/workouts?week=${w.startTime.toISOString().slice(0, 10)}&trainerId=${w.trainerId}`;
+  `/api/workouts?week=${toDateOnly(minskDateOf(w.startTime))}&trainerId=${w.trainerId}`;
 
 describe('Кэш Redis (этап D)', () => {
   it('первый запрос расписания MISS, повторный HIT, ключ соответствует контракту', async () => {

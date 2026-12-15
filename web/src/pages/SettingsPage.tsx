@@ -8,6 +8,7 @@ import { useI18n } from '../i18n';
 import { errorText, QueryState } from '../components/States';
 import { PageHeader } from '../components/ui';
 import { useToast } from '../components/Toast';
+import { CurrencyRatesCard } from './SecurityPage';
 
 function SettingRow({ s, readOnly }: { s: Setting; readOnly: boolean }) {
   const { t } = useI18n();
@@ -25,8 +26,7 @@ function SettingRow({ s, readOnly }: { s: Setting; readOnly: boolean }) {
     onError: (e) => setError(errorText(e)),
   });
   const submit = () => {
-    if (!/^\d+$/.test(value.trim()))
-      return setError(t('Введите целое число не меньше 0'));
+    if (!/^\d+$/.test(value.trim())) return setError(t('Введите целое число не меньше 0'));
     setError(null);
     save.mutate();
   };
@@ -35,7 +35,7 @@ function SettingRow({ s, readOnly }: { s: Setting; readOnly: boolean }) {
     <li className="setting-row">
       <div>
         <strong>{label}</strong>
-        {s.description && <p className="muted small">{s.description}</p>}
+        {s.description && <p className="muted small">{t(s.description)}</p>}
         {error && (
           <p className="field-error" role="alert">
             {error}
@@ -79,7 +79,9 @@ export default function SettingsPage() {
         subtitle={
           readOnly
             ? t('Пороговые значения бизнес-правил клуба (только просмотр).')
-            : t('Пороговые значения бизнес-правил: заморозка, отмена записи, отток.')
+            : t(
+                'Пороговые значения бизнес-правил: заморозка, отмена записи, отток, скидки, защита входа.',
+              )
         }
       />
       <QueryState q={q}>
@@ -91,6 +93,7 @@ export default function SettingsPage() {
           </ul>
         )}
       </QueryState>
+      <CurrencyRatesCard readOnly={readOnly} />
     </>
   );
 }

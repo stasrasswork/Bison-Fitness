@@ -23,6 +23,10 @@ export default defineConfig({
       RATE_LIMIT_LOGIN_MAX: '1000',
       CRON_ENABLED: 'false',
       LOG_LEVEL: 'silent',
+      // Never send real e-mails or call the NBRB API from tests.
+      SMTP_HOST: '',
+      CURRENCY_SYNC: 'false',
+      APP_URL: 'http://localhost:5173',
     },
   },
 });

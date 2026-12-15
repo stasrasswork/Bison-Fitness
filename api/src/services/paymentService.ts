@@ -22,6 +22,7 @@ export const toPaymentDto = (p: PaymentRow) => ({
   purpose: p.purpose,
   createdAt: p.createdAt,
   paidAt: p.paidAt,
+  orderId: p.orderId,
 });
 
 const SORT_FIELDS = { createdAt: 'createdAt', amount: 'amount', paidAt: 'paidAt' } as const;
@@ -126,6 +127,17 @@ export const paymentService = {
       throw unprocessable('REFUND_NOT_ALLOWED', 'Возврат возможен только для оплаченного платежа');
     const affected = await prisma.$transaction(async (tx) => {
       await tx.payment.update({ where: { id }, data: { status: 'REFUNDED' } });
+      if (payment.orderId) {
+        // An order becomes REFUNDED once none of its payments stays paid.
+        const stillPaid = await tx.payment.count({
+          where: { orderId: payment.orderId, status: 'PAID' },
+        });
+        if (stillPaid === 0)
+          await tx.order.updateMany({
+            where: { id: payment.orderId, status: 'PAID' },
+            data: { status: 'REFUNDED' },
+          });
+      }
       if (!payment.clientMembershipId) return [];
       const cm = await tx.clientMembership.findUnique({
         where: { id: payment.clientMembershipId },

@@ -1,11 +1,32 @@
 import { Navigate, Route, Routes } from 'react-router-dom';
-import { AnalyticsLayout, CabinetLayout, DictLayout, Layout } from './components/Layout';
+import {
+  AdminSettingsLayout,
+  AnalyticsLayout,
+  CabinetLayout,
+  DictLayout,
+  Layout,
+  SalesLayout,
+} from './components/Layout';
 import { RequireRole } from './auth/RequireRole';
 import HomePage from './pages/HomePage';
 import WorkoutsPage from './pages/WorkoutsPage';
 import WorkoutDetailPage from './pages/WorkoutDetailPage';
 import MembershipsCatalogPage from './pages/MembershipsCatalogPage';
-import { LoginPage, RegisterPage } from './pages/AuthPages';
+import {
+  ForgotPasswordPage,
+  LoginPage,
+  RegisterPage,
+  ResetPasswordPage,
+  StaffLoginPage,
+} from './pages/AuthPages';
+import {
+  AdminOrdersPage,
+  CartPage,
+  DiscountsPage,
+  MyOrdersPage,
+  OrderDetailPage,
+} from './pages/ShopPages';
+import SecurityPage from './pages/SecurityPage';
 import { ForbiddenPage, NotFoundPage } from './pages/ErrorPages';
 import ProfilePage from './pages/ProfilePage';
 import {
@@ -35,6 +56,7 @@ import {
   ChurnPage,
   SalesPage,
   AttendancePage,
+  OrdersAnalyticsPage,
 } from './pages/AnalyticsPages';
 
 export default function App() {
@@ -47,6 +69,9 @@ export default function App() {
         <Route path="memberships" element={<MembershipsCatalogPage />} />
         <Route path="login" element={<LoginPage />} />
         <Route path="register" element={<RegisterPage />} />
+        <Route path="admin/login" element={<StaffLoginPage />} />
+        <Route path="forgot-password" element={<ForgotPasswordPage />} />
+        <Route path="reset-password" element={<ResetPasswordPage />} />
         <Route path="403" element={<ForbiddenPage />} />
 
         <Route element={<RequireRole roles={['TRAINER', 'ADMIN', 'MANAGER']} />}>
@@ -60,6 +85,9 @@ export default function App() {
             <Route path="bookings" element={<MyBookingsPage />} />
             <Route path="visits" element={<MyVisitsPage />} />
             <Route path="payments" element={<MyPaymentsPage />} />
+            <Route path="cart" element={<CartPage />} />
+            <Route path="orders" element={<MyOrdersPage />} />
+            <Route path="orders/:id" element={<OrderDetailPage />} />
             <Route path="profile" element={<ProfilePage />} />
           </Route>
         </Route>
@@ -75,7 +103,12 @@ export default function App() {
           <Route path="admin/schedule" element={<AdminSchedulePage />} />
           <Route path="admin/workouts/:id" element={<RosterPage />} />
           <Route path="admin/bookings" element={<AdminBookingsPage />} />
-          <Route path="admin/payments" element={<AdminPaymentsPage />} />
+          <Route element={<SalesLayout />}>
+            <Route path="admin/orders" element={<AdminOrdersPage />} />
+            <Route path="admin/orders/:id" element={<OrderDetailPage admin />} />
+            <Route path="admin/payments" element={<AdminPaymentsPage />} />
+            <Route path="admin/discounts" element={<DiscountsPage />} />
+          </Route>
           <Route path="admin/dictionaries" element={<DictLayout />}>
             <Route index element={<Navigate to="rooms" replace />} />
             <Route path="rooms" element={<RoomsPage />} />
@@ -85,11 +118,16 @@ export default function App() {
             <Route path="memberships" element={<MembershipsAdminPage />} />
             <Route path="users" element={<UsersPage />} />
           </Route>
-          <Route path="admin/settings" element={<SettingsPage />} />
+          <Route element={<AdminSettingsLayout />}>
+            <Route path="admin/settings" element={<SettingsPage />} />
+            <Route path="admin/security" element={<SecurityPage />} />
+          </Route>
         </Route>
 
         <Route element={<RequireRole roles={['MANAGER']} />}>
           <Route path="settings" element={<SettingsPage />} />
+          <Route path="manager/orders" element={<AdminOrdersPage />} />
+          <Route path="manager/orders/:id" element={<OrderDetailPage admin />} />
         </Route>
 
         <Route element={<RequireRole roles={['ADMIN', 'MANAGER']} />}>
@@ -101,6 +139,7 @@ export default function App() {
             <Route path="churn" element={<ChurnPage />} />
             <Route path="sales" element={<SalesPage />} />
             <Route path="attendance" element={<AttendancePage />} />
+            <Route path="orders" element={<OrdersAnalyticsPage />} />
             <Route path="reports" element={<ReportsPage />} />
           </Route>
         </Route>

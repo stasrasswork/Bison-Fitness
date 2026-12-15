@@ -34,7 +34,9 @@ export function fmtDateTime(value: string | null | undefined): string {
   return fmtDate(value) + ' ' + fmtTime(value);
 }
 export function fmtDayLong(value: string): string {
-  const s = dtf('dayLong', { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date(value));
+  const s = dtf('dayLong', { weekday: 'long', day: 'numeric', month: 'long' }).format(
+    new Date(value),
+  );
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
 export function isoDay(value: string | Date): string {
@@ -55,7 +57,9 @@ export function mondayOf(day: string): string {
 }
 export function fmtMoney(value: string | number): string {
   const n = typeof value === 'number' ? value : Number(value);
-  return n.toLocaleString(locale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' BYN';
+  return (
+    n.toLocaleString(locale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' BYN'
+  );
 }
 export function fmtNumber(n: number, digits = 0): string {
   return n.toLocaleString(locale(), {
@@ -103,6 +107,15 @@ export const PAYMENT_PURPOSE: Record<string, string> = {
   PURCHASE: 'Покупка',
   RENEWAL: 'Продление',
 };
+export const ORDER_STATUS: Record<string, string> = {
+  PAID: 'Оплачен',
+  FAILED: 'Оплата отклонена',
+  REFUNDED: 'Возвращён',
+};
+export const DISCOUNT_TYPE: Record<string, string> = {
+  PERCENT: 'Процент',
+  FIXED: 'Фиксированная сумма',
+};
 export const FREEZE_STATUS: Record<string, string> = {
   ACTIVE: 'Идёт',
   COMPLETED: 'Завершена',
@@ -116,4 +129,9 @@ export const SETTING_LABEL: Record<string, string> = {
   cancel_min_hours: 'Отмена записи не позднее чем за, часов',
   churn_days_no_visit: 'Отток: дней без посещений',
   churn_days_after_expiry: 'Отток: дней после окончания абонемента без продления',
+  loyalty_min_paid: 'Скидка постоянного клиента: сумма оплат от, BYN',
+  loyalty_discount_pct: 'Скидка постоянного клиента, %',
+  login_max_failed: 'Блокировка входа после неудачных попыток подряд',
+  login_lock_minutes: 'Длительность блокировки входа, минут',
+  reset_token_ttl_min: 'Срок действия ссылки сброса пароля, минут',
 };

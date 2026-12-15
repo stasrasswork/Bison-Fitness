@@ -8,7 +8,19 @@ const SETTING_DEFAULTS = {
   cancel_min_hours: 2,
   churn_days_no_visit: 30,
   churn_days_after_expiry: 14,
+  loyalty_min_paid: 500,
+  loyalty_discount_pct: 5,
+  login_max_failed: 5,
+  login_lock_minutes: 15,
+  reset_token_ttl_min: 60,
 } as const;
+
+const SETTING_RANGES: Partial<Record<string, [number, number]>> = {
+  loyalty_discount_pct: [0, 50],
+  login_max_failed: [1, 100],
+  login_lock_minutes: [1, 1440],
+  reset_token_ttl_min: [5, 1440],
+};
 
 export type SettingKey = keyof typeof SETTING_DEFAULTS;
 
@@ -29,6 +41,12 @@ export const settingsService = {
         'VALIDATION_ERROR',
         'Значение настройки должно быть целым неотрицательным числом',
       );
+    const range = SETTING_RANGES[key];
+    if (range && (Number(value) < range[0] || Number(value) > range[1]))
+      throw unprocessable('VALIDATION_ERROR', 'Значение настройки вне допустимого диапазона', {
+        min: range[0],
+        max: range[1],
+      });
     return prisma.setting.update({ where: { key }, data: { value } });
   },
 };

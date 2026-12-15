@@ -19,6 +19,7 @@ interface RefreshPayload {
   jti: string;
   typ: 'refresh';
   exp: number;
+  iat: number;
 }
 
 export interface TokenPair {
@@ -61,13 +62,14 @@ interface RefreshClaims {
   userId: number;
   jti: string;
   expiresAt: number;
+  issuedAt: number;
 }
 
 export function verifyRefreshToken(token: string): RefreshClaims {
   try {
     const p = jwt.verify(token, env.JWT_REFRESH_SECRET) as RefreshPayload;
     if (p.typ !== 'refresh' || !p.jti) throw unauthorized('Недействительный токен');
-    return { userId: Number(p.sub), jti: p.jti, expiresAt: p.exp };
+    return { userId: Number(p.sub), jti: p.jti, expiresAt: p.exp, issuedAt: p.iat };
   } catch (err) {
     if (err instanceof AppError) throw err;
     if (err instanceof jwt.TokenExpiredError)

@@ -8,15 +8,37 @@ import {
 } from '../services/analyticsService.js';
 import { prisma } from '../config/prisma.js';
 import { parse } from '../middleware/validate.js';
-import { addDays, minskDateOf, parseDateOnly, toDateOnly } from '../utils/dates.js';
+import {
+  addDays,
+  isCalendarDate,
+  minskDateOf,
+  parseDateOnly,
+  toDateOnly,
+} from '../utils/dates.js';
 import { unprocessable } from '../errors.js';
 import { orderSchema } from '../utils/pagination.js';
 import { GROUP_UNITS } from '../repositories/analyticsRepository.js';
+import {
+  REPORT_SECTIONS,
+  renderAnalyticsReportPdf,
+  type ReportData,
+} from '../pdf/analyticsReportPdf.js';
+import { auditService, clientIp } from '../services/auditService.js';
+import { normalizeLang } from '../i18n/server.js';
+
+const reportSchema = z.object({
+  lang: z.enum(['ru', 'en']).optional(),
+  sections: z
+    .string()
+    .optional()
+    .transform((v) => (v ? v.split(',').map((x) => x.trim()) : [...REPORT_SECTIONS]))
+    .pipe(z.array(z.enum(REPORT_SECTIONS)).min(1)),
+});
 
 const dateOnly = z
   .string()
   .regex(/^\d{4}-\d{2}-\d{2}$/, 'Ожидается дата YYYY-MM-DD')
-  .refine((s) => !Number.isNaN(Date.parse(s)), 'Некорректная дата');
+  .refine(isCalendarDate, 'Некорректная дата');
 
 const rangeSchema = z.object({ from: dateOnly.optional(), to: dateOnly.optional() });
 const unitSchema = z.object({ groupBy: z.enum(GROUP_UNITS).default('day') });
@@ -64,6 +86,71 @@ function sendCsv(res: Response, name: string, csv: string, cache: string): void 
 const today = () => toDateOnly(minskDateOf(new Date()));
 
 export const analyticsController = {
+  async orders(req: Request, res: Response) {
+    sendJson(
+      res,
+      await analyticsService.orders(range(req.query), parse(unitSchema, req.query).groupBy),
+    );
+  },
+  async ordersCsv(req: Request, res: Response) {
+    const r = range(req.query);
+    const result = await analyticsService.orders(r, parse(unitSchema, req.query).groupBy);
+    sendCsv(res, `orders_${r.from}_${r.to}`, csvBuilders.orders(result.data), result.cache);
+  },
+
+  /** Management report in PDF: KPI tiles, charts, tables and conclusions. */
+  async reportPdf(req: Request, res: Response) {
+    const r = range(req.query);
+    const groupBy = parse(unitSchema, req.query).groupBy;
+    const q = parse(reportSchema, req.query);
+    const lang = q.lang ?? normalizeLang(req.headers['accept-language']);
+    const sections = q.sections;
+    const asOf = r.to < today() ? r.to : today();
+    const want = (s: (typeof REPORT_SECTIONS)[number]) => sections.includes(s);
+    const author = await prisma.user.findUnique({
+      where: { id: req.user!.id },
+      select: { fullName: true },
+    });
+    const [summary, sales, orders, attendance, hallLoad, trainerLoad, churn] = await Promise.all([
+      want('summary') ? analyticsService.summary(r, asOf) : null,
+      want('sales') ? analyticsService.sales(r, groupBy) : null,
+      want('orders') || want('summary') ? analyticsService.orders(r, groupBy) : null,
+      want('attendance') ? analyticsService.attendance(r, groupBy) : null,
+      want('hall-load') ? analyticsService.hallLoad(r) : null,
+      want('trainer-load') ? analyticsService.trainerLoad(r, 'workoutsCount', 'desc') : null,
+      want('churn') ? analyticsService.churn(asOf, 6, 'daysSinceVisit', 'desc') : null,
+    ]);
+    const data: ReportData = {
+      from: r.from,
+      to: r.to,
+      groupBy,
+      author: author?.fullName ?? '',
+      sections,
+      summary: summary?.data,
+      sales: sales?.data,
+      orders: orders?.data,
+      attendance: attendance?.data,
+      hallLoad: hallLoad?.data,
+      trainerLoad: trainerLoad?.data,
+      churn: churn?.data,
+    };
+    const pdf = await renderAnalyticsReportPdf(data, lang);
+    await auditService.log({
+      userId: req.user!.id,
+      action: 'REPORT_EXPORTED',
+      entity: 'report',
+      ip: clientIp(req),
+      details: { format: 'pdf', from: r.from, to: r.to, sections },
+    });
+    res.set('Content-Type', 'application/pdf');
+    res.set(
+      'Content-Disposition',
+      `attachment; filename="bison-report_${sections.length === 1 ? sections[0] + '_' : ''}${r.from}_${r.to}.pdf"`,
+    );
+    res.set('Cache-Control', 'no-store');
+    res.send(pdf);
+  },
+
   async summary(req: Request, res: Response) {
     const r = range(req.query);
     sendJson(res, await analyticsService.summary(r, r.to < today() ? r.to : today()));

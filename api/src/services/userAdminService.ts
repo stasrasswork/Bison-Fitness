@@ -10,6 +10,10 @@ import { newUserCredentials } from './newUserCredentials.js';
 import { toClientMembershipDtos } from './membershipDto.js';
 import { parseDateOnly, parseOptionalDateOnly, toDateOnly, todayUtc } from '../utils/dates.js';
 import { pageResult } from '../utils/pagination.js';
+import { auditService } from './auditService.js';
+import { sendMailInBackground } from './mail/mailService.js';
+import { mailTemplates } from './mail/templates.js';
+import { normalizeLang } from '../i18n/server.js';
 
 const USER_SORT = {
   id: 'id',
@@ -148,12 +152,33 @@ export const userAdminService = {
           role: input.role,
           isActive: input.isActive,
           ...(input.password
-            ? { passwordHash: await bcrypt.hash(input.password, env.BCRYPT_ROUNDS) }
+            ? {
+                passwordHash: await bcrypt.hash(input.password, env.BCRYPT_ROUNDS),
+                passwordChangedAt: new Date(),
+                failedLoginCount: 0,
+                lockedUntil: null,
+              }
             : {}),
         },
       });
       if (input.role === 'CLIENT' && !user.client) await tx.client.create({ data: { userId: id } });
     });
+    const changed = Object.entries(input)
+      .filter(([, v]) => v !== undefined)
+      .map(([k]) => k);
+    await auditService.log({
+      userId: actorId,
+      action: 'USER_UPDATED',
+      entity: 'user',
+      entityId: id,
+      details: { fields: changed },
+    });
+    if (input.password) {
+      sendMailInBackground(
+        user.email,
+        mailTemplates.passwordChanged(normalizeLang(user.locale), user.fullName, true),
+      );
+    }
     return toUserDto((await userRepository.findById(id))!);
   },
 

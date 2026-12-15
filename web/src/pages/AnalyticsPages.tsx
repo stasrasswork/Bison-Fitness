@@ -241,7 +241,9 @@ export function HallLoadPage() {
           <>
             <ChartFrame
               title={t('Тепловая карта: день недели и час')}
-              description={t('Чем темнее ячейка, тем выше загрузка. Наведите курсор для подробностей.')}
+              description={t(
+                'Чем темнее ячейка, тем выше загрузка. Наведите курсор для подробностей.',
+              )}
               table={
                 <DataTable
                   rows={d.heatmap}
@@ -332,9 +334,7 @@ export function TrainerLoadPage() {
     <>
       <PageHeader
         title={t('Загрузка тренеров')}
-        subtitle={t(
-          'Сравнение тренеров по числу занятий, часам, заполняемости и числу клиентов.',
-        )}
+        subtitle={t('Сравнение тренеров по числу занятий, часам, заполняемости и числу клиентов.')}
       />
       <Toolbar
         range={range}
@@ -536,7 +536,10 @@ export function ChurnPage() {
                 rowKey={(r) => r.clientId}
                 columns={[
                   { header: t('Клиент'), render: (r) => r.fullName },
-                  { header: t('Контакты'), render: (r) => r.email + (r.phone ? ', ' + r.phone : '') },
+                  {
+                    header: t('Контакты'),
+                    render: (r) => r.email + (r.phone ? ', ' + r.phone : ''),
+                  },
                   {
                     header: t('Последнее посещение'),
                     render: (r) => (r.lastVisitAt ? fmtDate(r.lastVisitAt) : t('не было')),
@@ -655,7 +658,11 @@ export function SalesPage() {
                     columns={[
                       { header: t('Абонемент'), render: (r) => r.name },
                       { header: t('Продаж'), className: 'num', render: (r) => r.count },
-                      { header: t('Выручка'), className: 'num', render: (r) => fmtMoney(r.revenue) },
+                      {
+                        header: t('Выручка'),
+                        className: 'num',
+                        render: (r) => fmtMoney(r.revenue),
+                      },
                     ]}
                   />
                 }
@@ -789,6 +796,252 @@ export function AttendancePage() {
                 { header: t('Не пришли'), className: 'num', render: (r) => r.missed },
               ]}
             />
+          </>
+        )}
+      </QueryState>
+    </>
+  );
+}
+
+interface OrdersAnalytics {
+  totals: {
+    paidOrders: number;
+    failedOrders: number;
+    refundedOrders: number;
+    conversionPct: number;
+    revenue: number;
+    subtotal: number;
+    loyaltyDiscount: number;
+    promoDiscount: number;
+    discountSharePct: number;
+    avgCheck: number;
+    itemsSold: number;
+    buyers: number;
+  };
+  series: { period: string; paid: number; failed: number; revenue: number; discounts: number }[];
+  byCurrency: { currency: string; orders: number; revenue: number; amount: number }[];
+  promoCodes: { code: string; uses: number; discount: number; revenue: number }[];
+  topItems: { name: string; quantity: number; revenue: number }[];
+  carts: {
+    openCarts: number;
+    units: number;
+    value: number;
+    top: { name: string; units: number }[];
+  };
+}
+
+export function OrdersAnalyticsPage() {
+  const { t } = useI18n();
+  const [range, setRange] = useRange();
+  const [groupBy, setGroupBy] = useState('day');
+  const q = useQuery({
+    queryKey: ['analytics', 'orders', range, groupBy],
+    queryFn: () => api.get<OrdersAnalytics>('/analytics/orders', { ...range, groupBy }),
+  });
+  return (
+    <>
+      <PageHeader
+        title={t('Заказы и скидки')}
+        subtitle={t(
+          'Конверсия оплаты, средний чек, эффективность промокодов, валюты оплаты и брошенные корзины.',
+        )}
+      />
+      <Toolbar
+        range={range}
+        onRange={setRange}
+        exportPath="/analytics/orders/export.csv"
+        exportQuery={{ ...range, groupBy }}
+        exportName="orders.csv"
+        extra={<GroupSelect value={groupBy} onChange={setGroupBy} />}
+      />
+      <QueryState q={q}>
+        {(d) => (
+          <>
+            <div className="stat-grid stat-grid-3">
+              <StatTile
+                label={t('Оплаченные заказы')}
+                value={fmtNumber(d.totals.paidOrders)}
+                hint={t('покупателей: {n}', { n: d.totals.buyers })}
+              />
+              <StatTile
+                label={t('Конверсия оплаты')}
+                value={fmtNumber(d.totals.conversionPct, 1) + '%'}
+                hint={t('отклонено: {n}', { n: d.totals.failedOrders })}
+              />
+              <StatTile label={t('Средний чек')} value={fmtMoney(d.totals.avgCheck)} />
+              <StatTile
+                label={t('Выручка')}
+                value={fmtMoney(d.totals.revenue)}
+                hint={t('продано абонементов: {n}', { n: d.totals.itemsSold })}
+              />
+              <StatTile
+                label={t('Скидки')}
+                value={fmtMoney(d.totals.loyaltyDiscount + d.totals.promoDiscount)}
+                hint={t('{pct}% от суммы до скидок', {
+                  pct: fmtNumber(d.totals.discountSharePct, 1),
+                })}
+              />
+              <StatTile
+                label={t('Открытые корзины')}
+                value={fmtNumber(d.carts.openCarts)}
+                hint={t('на сумму {sum}', { sum: fmtMoney(d.carts.value) })}
+              />
+            </div>
+            {d.series.length === 0 ? (
+              <Empty title={t('Заказов в выбранном периоде нет')} />
+            ) : (
+              <ChartFrame
+                title={t('Заказы по периодам')}
+                legend={[
+                  { label: t('Оплачено'), color: 'var(--viz-1)' },
+                  { label: t('Отклонено'), color: 'var(--viz-2)' },
+                ]}
+                table={
+                  <DataTable
+                    rows={d.series}
+                    rowKey={(r) => r.period}
+                    columns={[
+                      { header: t('Период'), render: (r) => r.period },
+                      { header: t('Оплачено'), className: 'num', render: (r) => r.paid },
+                      { header: t('Отклонено'), className: 'num', render: (r) => r.failed },
+                      {
+                        header: t('Выручка'),
+                        className: 'num',
+                        render: (r) => fmtMoney(r.revenue),
+                      },
+                      {
+                        header: t('Скидки'),
+                        className: 'num',
+                        render: (r) => fmtMoney(r.discounts),
+                      },
+                    ]}
+                  />
+                }
+              >
+                <ColumnChart
+                  categories={d.series.map((r) => fmtPeriod(r.period))}
+                  series={[
+                    {
+                      name: t('Оплачено'),
+                      color: 'var(--viz-1)',
+                      values: d.series.map((r) => r.paid),
+                    },
+                    {
+                      name: t('Отклонено'),
+                      color: 'var(--viz-2)',
+                      values: d.series.map((r) => r.failed),
+                    },
+                  ]}
+                />
+              </ChartFrame>
+            )}
+            <div className="grid grid-2">
+              <ChartFrame
+                title={t('Выручка по валютам оплаты, BYN')}
+                table={
+                  <DataTable
+                    rows={d.byCurrency}
+                    rowKey={(r) => r.currency}
+                    columns={[
+                      { header: t('Валюта'), render: (r) => r.currency },
+                      { header: t('Заказы'), className: 'num', render: (r) => r.orders },
+                      {
+                        header: t('Выручка'),
+                        className: 'num',
+                        render: (r) => fmtMoney(r.revenue),
+                      },
+                      {
+                        header: t('Сумма в валюте'),
+                        className: 'num',
+                        render: (r) => `${fmtNumber(r.amount, 2)} ${r.currency}`,
+                      },
+                    ]}
+                  />
+                }
+              >
+                <HBarChart
+                  items={d.byCurrency.map((r) => ({
+                    label: r.currency,
+                    value: r.revenue,
+                    display: fmtNumber(r.revenue),
+                  }))}
+                />
+              </ChartFrame>
+              <ChartFrame
+                title={t('Самые продаваемые абонементы (шт.)')}
+                table={
+                  <DataTable
+                    rows={d.topItems}
+                    rowKey={(r) => r.name}
+                    columns={[
+                      { header: t('Абонемент'), render: (r) => r.name },
+                      { header: t('Продано'), className: 'num', render: (r) => r.quantity },
+                      {
+                        header: t('Выручка'),
+                        className: 'num',
+                        render: (r) => fmtMoney(r.revenue),
+                      },
+                    ]}
+                  />
+                }
+              >
+                <HBarChart
+                  items={d.topItems.map((r) => ({
+                    label: r.name,
+                    value: r.quantity,
+                    display: String(r.quantity),
+                  }))}
+                />
+              </ChartFrame>
+            </div>
+            <div className="grid grid-2">
+              <section className="card">
+                <h2>{t('Эффективность промокодов')}</h2>
+                {d.promoCodes.length === 0 ? (
+                  <Empty title={t('Промокоды в периоде не применялись')} />
+                ) : (
+                  <DataTable
+                    rows={d.promoCodes}
+                    rowKey={(r) => r.code}
+                    columns={[
+                      { header: t('Код'), render: (r) => <code>{r.code}</code> },
+                      { header: t('Применений'), className: 'num', render: (r) => r.uses },
+                      {
+                        header: t('Скидка'),
+                        className: 'num',
+                        render: (r) => fmtMoney(r.discount),
+                      },
+                      {
+                        header: t('Выручка'),
+                        className: 'num',
+                        render: (r) => fmtMoney(r.revenue),
+                      },
+                    ]}
+                  />
+                )}
+              </section>
+              <section className="card">
+                <h2>{t('Брошенные корзины')}</h2>
+                <p className="muted small">
+                  {t('Клиентов с неоформленной корзиной: {n}, единиц: {u}.', {
+                    n: d.carts.openCarts,
+                    u: d.carts.units,
+                  })}
+                </p>
+                {d.carts.top.length === 0 ? (
+                  <Empty title={t('Открытых корзин нет')} />
+                ) : (
+                  <DataTable
+                    rows={d.carts.top}
+                    rowKey={(r) => r.name}
+                    columns={[
+                      { header: t('Абонемент'), render: (r) => r.name },
+                      { header: t('В корзинах, шт.'), className: 'num', render: (r) => r.units },
+                    ]}
+                  />
+                )}
+              </section>
+            </div>
           </>
         )}
       </QueryState>

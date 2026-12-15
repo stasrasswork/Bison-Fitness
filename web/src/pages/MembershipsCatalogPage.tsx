@@ -10,6 +10,8 @@ import { Empty, QueryState } from '../components/States';
 import { PageHeader } from '../components/ui';
 import { PaymentModal } from '../components/PaymentModal';
 import { useToast } from '../components/Toast';
+import { useCurrency } from '../api/currency';
+import { AddToCartButton } from './ShopPages';
 
 export function visitsLabel(m: { visitsTotal: number | null }): string {
   return m.visitsTotal === null
@@ -23,6 +25,7 @@ export default function MembershipsCatalogPage() {
   const navigate = useNavigate();
   const qc = useQueryClient();
   const toast = useToast();
+  const { currency, price } = useCurrency();
   const q = useQuery({
     queryKey: ['memberships'],
     queryFn: () => api.get<Membership[]>('/memberships'),
@@ -66,6 +69,9 @@ export default function MembershipsCatalogPage() {
               <article key={m.id} className="card plan">
                 <h2>{m.name}</h2>
                 <p className="plan-price">{fmtMoney(m.price)}</p>
+                {currency !== 'BYN' && (
+                  <p className="muted small plan-converted">≈ {price(m.price)}</p>
+                )}
                 <ul className="plan-facts">
                   <li>
                     {t('Срок:')} {m.durationDays} {t(plural(m.durationDays, 'день', 'дня', 'дней'))}
@@ -83,13 +89,16 @@ export default function MembershipsCatalogPage() {
                 </ul>
                 <div className="plan-action">
                   {user?.role === 'CLIENT' ? (
-                    <button
-                      type="button"
-                      className="btn btn-primary btn-block"
-                      onClick={() => setSelected(m)}
-                    >
-                      {t('Купить')}
-                    </button>
+                    <>
+                      <button
+                        type="button"
+                        className="btn btn-primary btn-block"
+                        onClick={() => setSelected(m)}
+                      >
+                        {t('Купить')}
+                      </button>
+                      <AddToCartButton membershipId={m.id} name={m.name} />
+                    </>
                   ) : !user ? (
                     <Link
                       to="/login"

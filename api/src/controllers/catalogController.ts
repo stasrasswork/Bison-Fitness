@@ -1,5 +1,6 @@
 import type { Request, Response } from 'express';
 import { z } from 'zod';
+import { emailSchema } from '../utils/email.js';
 import { catalogService as svc } from '../services/catalogService.js';
 import { parse } from '../middleware/validate.js';
 import { boolParam } from '../utils/pagination.js';
@@ -11,7 +12,7 @@ const listQuery = z.object({
 });
 const name = z.string().trim().min(2).max(100);
 const description = z.string().max(4000).nullable().optional();
-const email = z.string().trim().email().max(255);
+const email = emailSchema;
 const password = z
   .string()
   .min(8)

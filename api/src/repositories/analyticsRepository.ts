@@ -246,4 +246,93 @@ export const analyticsRepository = {
         (SELECT COUNT(*) FROM "workouts" w WHERE w."status" = 'SCHEDULED' AND w."start_time" >= now() AND w."start_time" < now() + interval '7 days')::int AS upcoming`);
     return rows[0];
   },
+
+  async orderTotals(p: Period) {
+    const rows = await prisma.$queryRaw<
+      Array<{
+        paid: number;
+        failed: number;
+        refunded: number;
+        revenue: number;
+        subtotal: number;
+        loyalty: number;
+        promo: number;
+        items: number;
+        buyers: number;
+      }>
+    >(Prisma.sql`
+      SELECT COUNT(*) FILTER (WHERE o."status" = 'PAID')::int AS paid,
+             COUNT(*) FILTER (WHERE o."status" = 'FAILED')::int AS failed,
+             COUNT(*) FILTER (WHERE o."status" = 'REFUNDED')::int AS refunded,
+             COALESCE(SUM(o."total") FILTER (WHERE o."status" = 'PAID'), 0)::float8 AS revenue,
+             COALESCE(SUM(o."subtotal") FILTER (WHERE o."status" = 'PAID'), 0)::float8 AS subtotal,
+             COALESCE(SUM(o."loyalty_discount") FILTER (WHERE o."status" = 'PAID'), 0)::float8 AS loyalty,
+             COALESCE(SUM(o."promo_discount") FILTER (WHERE o."status" = 'PAID'), 0)::float8 AS promo,
+             COALESCE((SELECT SUM(i."quantity") FROM "order_items" i JOIN "orders" o2 ON o2."id" = i."order_id"
+                        WHERE o2."status" = 'PAID' AND o2."created_at" >= ${p.fromInstant} AND o2."created_at" < ${p.toInstant}), 0)::int AS items,
+             COUNT(DISTINCT o."client_id") FILTER (WHERE o."status" = 'PAID')::int AS buyers
+      FROM "orders" o
+      WHERE o."created_at" >= ${p.fromInstant} AND o."created_at" < ${p.toInstant}`);
+    return rows[0];
+  },
+
+  orderSeries(p: Period, unit: GroupUnit) {
+    return prisma.$queryRaw<
+      Array<{ period: string; paid: number; failed: number; revenue: number; discounts: number }>
+    >(Prisma.sql`
+      SELECT to_char(date_trunc(${unit}, o."created_at" AT TIME ZONE 'Europe/Minsk'), 'YYYY-MM-DD') AS period,
+             COUNT(*) FILTER (WHERE o."status" = 'PAID')::int AS paid,
+             COUNT(*) FILTER (WHERE o."status" = 'FAILED')::int AS failed,
+             COALESCE(SUM(o."total") FILTER (WHERE o."status" = 'PAID'), 0)::float8 AS revenue,
+             COALESCE(SUM(o."loyalty_discount" + o."promo_discount") FILTER (WHERE o."status" = 'PAID'), 0)::float8 AS discounts
+      FROM "orders" o
+      WHERE o."created_at" >= ${p.fromInstant} AND o."created_at" < ${p.toInstant}
+      GROUP BY 1 ORDER BY 1`);
+  },
+
+  ordersByCurrency(p: Period) {
+    return prisma.$queryRaw<
+      Array<{ currency: string; orders: number; revenue: number; amount: number }>
+    >(Prisma.sql`
+      SELECT o."currency"::text AS currency, COUNT(*)::int AS orders,
+             SUM(o."total")::float8 AS revenue, SUM(o."total_in_currency")::float8 AS amount
+      FROM "orders" o
+      WHERE o."status" = 'PAID' AND o."created_at" >= ${p.fromInstant} AND o."created_at" < ${p.toInstant}
+      GROUP BY o."currency" ORDER BY revenue DESC`);
+  },
+
+  promoUsage(p: Period) {
+    return prisma.$queryRaw<
+      Array<{ code: string; uses: number; discount: number; revenue: number }>
+    >(Prisma.sql`
+      SELECT o."promo_code" AS code, COUNT(*)::int AS uses,
+             SUM(o."promo_discount")::float8 AS discount, SUM(o."total")::float8 AS revenue
+      FROM "orders" o
+      WHERE o."status" = 'PAID' AND o."promo_code" IS NOT NULL
+        AND o."created_at" >= ${p.fromInstant} AND o."created_at" < ${p.toInstant}
+      GROUP BY o."promo_code" ORDER BY uses DESC, code LIMIT 20`);
+  },
+
+  topOrderItems(p: Period) {
+    return prisma.$queryRaw<Array<{ name: string; quantity: number; revenue: number }>>(Prisma.sql`
+      SELECT i."name", SUM(i."quantity")::int AS quantity, SUM(i."line_total")::float8 AS revenue
+      FROM "order_items" i JOIN "orders" o ON o."id" = i."order_id"
+      WHERE o."status" = 'PAID' AND o."created_at" >= ${p.fromInstant} AND o."created_at" < ${p.toInstant}
+      GROUP BY i."name" ORDER BY quantity DESC, revenue DESC LIMIT 10`);
+  },
+
+  async cartStats() {
+    const rows = await prisma.$queryRaw<
+      Array<{ carts: number; units: number; value: number }>
+    >(Prisma.sql`
+      SELECT COUNT(DISTINCT c."client_id")::int AS carts,
+             COALESCE(SUM(c."quantity"), 0)::int AS units,
+             COALESCE(SUM(c."quantity" * m."price"), 0)::float8 AS value
+      FROM "cart_items" c JOIN "memberships" m ON m."id" = c."membership_id"`);
+    const top = await prisma.$queryRaw<Array<{ name: string; units: number }>>(Prisma.sql`
+      SELECT m."name", SUM(c."quantity")::int AS units
+      FROM "cart_items" c JOIN "memberships" m ON m."id" = c."membership_id"
+      GROUP BY m."name" ORDER BY units DESC, m."name" LIMIT 5`);
+    return { ...rows[0], top };
+  },
 };

@@ -47,7 +47,7 @@ async function parseError(res: Response): Promise<ApiError> {
       return new ApiError(
         res.status,
         err.code ?? 'ERROR',
-        err.message ?? t('Ошибка запроса'),
+        err.message ? t(err.message) : t('Ошибка запроса'),
         err.details,
       );
   } catch {

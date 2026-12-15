@@ -11,7 +11,7 @@ import { useToast } from '../components/Toast';
 
 export default function ProfilePage() {
   const { t } = useI18n();
-  const { user, setUser } = useAuth();
+  const { user, setUser, login } = useAuth();
   const toast = useToast();
   const [fullName, setFullName] = useState(user?.fullName ?? '');
   const [phone, setPhone] = useState(user?.phone ?? '');
@@ -38,15 +38,18 @@ export default function ProfilePage() {
   });
 
   const changePw = useMutation({
-    mutationFn: () =>
-      api.post('/auth/change-password', {
+    mutationFn: async () => {
+      await api.post('/auth/change-password', {
         currentPassword: pw.currentPassword,
         newPassword: pw.newPassword,
-      }),
+      });
+      // Changing the password ends all sessions, including this one: sign in again.
+      await login(user!.email, pw.newPassword);
+    },
     onSuccess: () => {
       setPw({ currentPassword: '', newPassword: '', confirm: '' });
       setPwError(null);
-      toast.success(t('Пароль изменён'));
+      toast.success(t('Пароль изменён. Другие сеансы завершены, на почту отправлено уведомление.'));
     },
     onError: (e) => setPwError(errorText(e)),
   });
@@ -80,10 +83,7 @@ export default function ProfilePage() {
 
   return (
     <>
-      <PageHeader
-        title={t('Профиль')}
-        subtitle={t(ROLE_LABEL[user.role]) + ' · ' + user.email}
-      />
+      <PageHeader title={t('Профиль')} subtitle={t(ROLE_LABEL[user.role]) + ' · ' + user.email} />
       <div className="grid grid-2">
         <section className="card">
           <h2>{t('Личные данные')}</h2>

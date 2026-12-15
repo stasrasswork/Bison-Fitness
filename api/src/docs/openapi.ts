@@ -63,12 +63,17 @@ function operation(r: RouteDef) {
   const responses: Record<string, unknown> = {
     [ok]: r.csv
       ? { description: 'CSV', content: { 'text/csv': { schema: { type: 'string' } } } }
-      : {
-          description: ok === 204 ? 'Без содержимого' : 'Успешно',
-          ...(ok === 204
-            ? {}
-            : { content: { 'application/json': { schema: { type: 'object' } } } }),
-        },
+      : r.pdf
+        ? {
+            description: 'PDF',
+            content: { 'application/pdf': { schema: { type: 'string', format: 'binary' } } },
+          }
+        : {
+            description: ok === 204 ? 'Без содержимого' : 'Успешно',
+            ...(ok === 204
+              ? {}
+              : { content: { 'application/json': { schema: { type: 'object' } } } }),
+          },
     '400': errorResponse('Некорректный запрос'),
     '422': errorResponse('Ошибка валидации или нарушение бизнес-правила'),
   };

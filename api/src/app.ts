@@ -26,6 +26,12 @@ export function createApp(): Express {
   app.use(pinoHttp({ logger, autoLogging: { ignore: (req) => req.url === '/api/health' } }));
   app.use(express.json({ limit: '100kb' }));
   app.use(cookieParser());
+  // Personal data and tokens must not be stored by browsers or intermediate proxies.
+  app.use('/api', (req, res, next) => {
+    if (/^\/(auth|my|orders|security|payments|users|clients|bookings|visits)(\/|$)/.test(req.path))
+      res.set('Cache-Control', 'no-store');
+    next();
+  });
 
   const spec = buildOpenApi();
   app.get('/api/openapi.json', (_req, res) => {

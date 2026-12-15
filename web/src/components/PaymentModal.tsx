@@ -8,11 +8,13 @@ interface Props {
   title: string;
   description: string;
   amount: string;
+  /** Overrides the displayed amount, e.g. "45.20 USD (150.00 BYN)". */
+  amountText?: string;
   onPay: (simulate: 'success' | 'fail') => Promise<void>;
   onClose: () => void;
 }
 
-export function PaymentModal({ title, description, amount, onPay, onClose }: Props) {
+export function PaymentModal({ title, description, amount, amountText, onPay, onClose }: Props) {
   const { t } = useI18n();
   const [card, setCard] = useState('4242 4242 4242 4242');
   const [expiry, setExpiry] = useState('12/30');
@@ -48,7 +50,9 @@ export function PaymentModal({ title, description, amount, onPay, onClose }: Pro
   return (
     <Modal title={title} onClose={onClose}>
       <p className="muted">{description}</p>
-      <p className="pay-amount">{t('К оплате: {amount}', { amount: fmtMoney(amount) })}</p>
+      <p className="pay-amount">
+        {t('К оплате: {amount}', { amount: amountText ?? fmtMoney(amount) })}
+      </p>
       <div className="notice">
         {t(
           'Демо-режим. Данные карты проверяются только в браузере и на сервер не отправляются. Для имитации выберите исход оплаты.',
